@@ -4,6 +4,10 @@ const { getRoot, getChats, getChatData, uploadChat, deleteChat } = require('../c
 const multer = require('multer');
 const upload = multer({ storage: multer.memoryStorage()});
 
+router.get('/health', (req, res) => {
+  res.status(200).json({ status: 'OK', timestamp: new Date().toISOString() });
+});
+
 router.get('/', getRoot);
 
 router.post('/upload', upload.single('file'), uploadChat);

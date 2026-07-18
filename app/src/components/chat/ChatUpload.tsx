@@ -26,8 +26,9 @@ const ChatUpload: React.FC = () => {
             const formData = new FormData();
             formData.append('file', fileInputRef.current.files[0]);
 
+            const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
             try {
-                const response = await fetch('http://localhost:8080/api/upload', {
+                const response = await fetch(`${apiUrl}/upload`, {
                     method: 'POST',
                     body: formData,
                 });

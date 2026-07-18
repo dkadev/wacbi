@@ -5,7 +5,8 @@ import { ChatTable } from "@/components/chat/ChatTable"
 import { useEffect, useState } from 'react';
 
 async function getChats(): Promise<Chat[]> {
-    const response = await fetch("http://localhost:8080/api/chats")
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
+    const response = await fetch(`${apiUrl}/chats`)
     const data = await response.json()
     return data
 }

@@ -67,8 +67,9 @@ export const columns: ColumnDef<Chat>[] = [
         const chat = row.original
 
         const handleDelete = async () => {
+            const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
             try {
-                const response = await fetch(`http://localhost:8080/api/chats/${chat._id}`, {
+                const response = await fetch(`${apiUrl}/chats/${chat._id}`, {
                     method: "DELETE",
                 })
                 if (!response.ok) {

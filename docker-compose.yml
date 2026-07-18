@@ -1,14 +1,10 @@
 # Settings and configurations that are common for all containers
 x-minio-common: &minio-common
   image: quay.io/minio/minio
-  # command: server --console-address ":9001" http://minio{1...4}/data{1...2}
   command: server --console-address ":9001" http://minio1/data{1...2}
   expose:
     - "9000"
     - "9001"
-  # environment:
-    # MINIO_ROOT_USER: minioadmin
-    # MINIO_ROOT_PASSWORD: minioadmin
   healthcheck:
     test: ["CMD", "mc", "ready", "local"]
     interval: 5s
@@ -16,57 +12,126 @@ x-minio-common: &minio-common
     retries: 5
 
 services:
-    # app:
-    #   image: your-nextjs-app-image
-    #   ports:
-    #     - 3000:3000
-    #   depends_on:
-    # - nodejs-api
+  # Frontend application (Next.js)
+  app:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    container_name: wacbi-app
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:8080/api}
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - wacbi-network
 
-    # api:
-    #   image: your-nodejs-api-image
-    #   ports:
-    #     - 8080:8080
-    #   depends_on:
-    #     - mongodb
+  # Backend API (Node.js Express)
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: wacbi-api
+    ports:
+      - "8080:8080"
+    environment:
+      - NODE_ENV=production
+      - MONGODB_URI=mongodb://${MONGO_INITDB_ROOT_USERNAME}:${MONGO_INITDB_ROOT_PASSWORD}@mongodb:27017/
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_INITDB_ROOT_USERNAME}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_INITDB_ROOT_PASSWORD}
+      - MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY}
+      - MINIO_SECRET_KEY=${MINIO_SECRET_KEY}
+      - MINIO_ENDPOINT=nginx-minio
+      - MINIO_PORT=9000
+      - MINIO_USE_SSL=false
+      - MINIO_BUCKET_NAME=${MINIO_BUCKET_NAME:-wacbi-bucket}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      nginx-minio:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - wacbi-network
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:8080/api/health', (r) => {if (r.statusCode !== 200) throw new Error(r.statusCode)})"]
+      interval: 30s
+      timeout: 10s
+      start_period: 40s
+      retries: 3
 
-    mongodb:
-        container_name: wacbi-mongodb
-        image: mongo
-        restart: always
-        environment:
-            - MONGO_INITDB_ROOT_USERNAME
-            - MONGO_INITDB_ROOT_PASSWORD
-        ports:
-            - 27017:27017
-        volumes:
-            - ./mongo:/data/db
+  # MongoDB
+  mongodb:
+    container_name: wacbi-mongodb
+    image: mongo:6.0
+    restart: unless-stopped
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_INITDB_ROOT_USERNAME}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_INITDB_ROOT_PASSWORD}
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+      - mongodb_config:/data/configdb
+    networks:
+      - wacbi-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      start_period: 40s
+      retries: 5
 
-    minio1:
-        container_name: wacbi-minio1
-        <<: *minio-common
-        hostname: minio1
-        volumes:
-          - data1-1:/data1
-          - data1-2:/data2
+  # MinIO object storage
+  minio1:
+    container_name: wacbi-minio1
+    <<: *minio-common
+    hostname: minio1
+    environment:
+      - MINIO_ROOT_USER=${MINIO_ACCESS_KEY}
+      - MINIO_ROOT_PASSWORD=${MINIO_SECRET_KEY}
+    volumes:
+      - minio_data1_1:/data1
+      - minio_data1_2:/data2
+    networks:
+      - wacbi-network
 
-    nginx-minio:
-      container_name: wacbi-minio-nginx
-      image: nginx:1.19.2-alpine
-      hostname: nginx-minio
-      volumes:
-        - ./minio/nginx.conf:/etc/nginx/nginx.conf:ro
-      ports:
-        - "9000:9000"
-        - "9001:9001"
-      depends_on:
-        - minio1
-#        - minio2
-#        - minio3
-#        - minio4
+  # Nginx reverse proxy for MinIO
+  nginx-minio:
+    container_name: wacbi-minio-nginx
+    image: nginx:1.25-alpine
+    hostname: nginx-minio
+    volumes:
+      - ./minio/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    depends_on:
+      - minio1
+    restart: unless-stopped
+    networks:
+      - wacbi-network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      start_period: 40s
+      retries: 3
 
-## By default this config uses default local driver,
-## For custom volumes replace with volume driver configuration.
 volumes:
-  data1-1:
-  data1-2:
+  mongodb_data:
+    driver: local
+  mongodb_config:
+    driver: local
+  minio_data1_1:
+    driver: local
+  minio_data1_2:
+    driver: local
+
+networks:
+  wacbi-network:
+    driver: bridge
