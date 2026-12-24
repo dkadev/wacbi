@@ -16,6 +16,7 @@ dist/
 Thumbs.db
 
 .vscode/
+openspec/
 
 npm-debug.log*
 yarn-debug.log*
