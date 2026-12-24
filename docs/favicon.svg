@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" viewBox="0 0 1024 1024" fill="none" role="img" aria-labelledby="small-icon-title small-icon-description">
+  <title id="small-icon-title">WACBI small icon</title>
+  <desc id="small-icon-description">A white WhatsApp chat bubble with a backup arrow on a rounded green square, with a flat magnifying glass creating a zoom effect over the lower-right corner and showing text lines.</desc>
+  <defs>
+    <g id="chat">
+      <path transform="translate(173.785 173.785) scale(1.955)" d="M173,0C77.45,0,0,77.45,0,173c0,31.43,8.38,60.91,23.04,86.31L0,346l89.87-21.25c24.67,13.54,53,21.25,83.13,21.25,95.55,0,173-77.45,173-173S268.55,0,173,0ZM173,315.01c-28.91,0-55.81-8.64-78.24-23.48l-53.1,13.52,14.89-50.75c-16.11-23.03-25.56-51.06-25.56-81.3,0-78.43,63.58-142.01,142.01-142.01s142.01,63.58,142.01,142.01-63.58,142.01-142.01,142.01Z" fill="#FFFFFF" fill-rule="evenodd"/>
+      <path d="M512 385.385V638.585" stroke="#FFFFFF" stroke-width="55.2" stroke-linecap="round"/>
+      <path d="m424.485 550.985 87.515 87.6 87.515-87.6" stroke="#FFFFFF" stroke-width="55.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </defs>
+  <rect width="1024" height="1024" rx="220" fill="#25D366"/>
+  <use href="#chat"/>
+  <path d="M850 850 930 930" stroke="#25D366" stroke-width="72" stroke-linecap="round"/>
+  <path d="M850 850 930 930" stroke="#FFFFFF" stroke-width="44" stroke-linecap="round"/>
+  <circle cx="720" cy="720" r="206" fill="#25D366"/>
+  <circle cx="720" cy="720" r="170" fill="#075E54"/>
+  <path d="M660 680h120M680 760h80" stroke="#FFFFFF" stroke-width="30" stroke-linecap="round"/>
+  <circle cx="720" cy="720" r="188" stroke="#FFFFFF" stroke-width="36"/>
+</svg>

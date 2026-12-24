@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./docs/logo.svg" alt="WACBI logo" width="160" height="160">
+</p>
+
 # WACBI - WhatsApp Chat Backup Inspector
 
 A web application to upload, store, and visualize WhatsApp chat backups.
@@ -40,24 +44,6 @@ A web application to upload, store, and visualize WhatsApp chat backups.
    - API: http://localhost:8080/api
    - MinIO Console: http://localhost:9001 (minioadmin/minioadmin123)
 
-### Environment Variables
-
-Create `.env` from `.env.example` and customize:
-
-```env
-MONGO_INITDB_ROOT_USERNAME=admin
-MONGO_INITDB_ROOT_PASSWORD=changeme123
-MINIO_ACCESS_KEY=minioadmin
-MINIO_SECRET_KEY=minioadmin123
-MINIO_BUCKET_NAME=wacbi-bucket
-NEXT_PUBLIC_API_URL=http://localhost:8080/api
-NODE_ENV=production
-```
-
-## Contributing
-
-Want to contribute? Check the [development docs](./docs/DEVELOPMENT.md) to get your environment set up, then open a Pull Request with your changes.
-
 ## Roadmap
 
 - [ ] Full-text search in messages
@@ -74,10 +60,12 @@ For more detailed information:
 - **[Development Setup](./docs/DEVELOPMENT.md)** - Local development environment
 - **[Deployment Guide](./docs/DEPLOYMENT.md)** - Production deployment
 
-## License
+## 📝 License
 
-MIT License - See LICENSE file for details
+See LICENSE file for details.
 
----
+## 🤝 Contributing
 
-**Questions?** Open an issue or check the [documentation](./docs).
+Contributions are welcome! Feel free to open issues or pull requests.
+
+Check the [development docs](./docs/DEVELOPMENT.md) to get your environment set up, then open a Pull Request with your changes.
