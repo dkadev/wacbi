@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Node.js 18+
+- Node.js 24
 - Docker and Docker Compose
 
 ## Quick Start
@@ -10,20 +10,22 @@
 ### 1. Start Backend Services
 
 ```bash
-docker-compose up -d mongodb nginx-minio minio1
+docker compose up -d --build garage mongodb
 ```
 
 This starts:
+- Garage (S3-compatible storage) on port 3900, admin GUI on port 3903
 - MongoDB on port 27017
-- MinIO on port 9000
-- MinIO Console on port 9001
+
+Garage automatically creates the access key and bucket from the `S3_*`
+variables in your `.env` file.
 
 ### 2. Configure Backend
 
 ```bash
 cd api
 cp .env.example .env
-# Edit .env with credentials matching docker-compose.yml
+# Edit .env with credentials matching .env in the project root
 npm install
 npm run dev
 ```
@@ -36,15 +38,15 @@ In another terminal:
 
 ```bash
 cd app
+cp .env.example .env.local
 npm install
-# Create .env.local
-cat > .env.local << EOF
-NEXT_PUBLIC_API_URL=http://localhost:8080/api
-EOF
 npm run dev
 ```
 
 Frontend runs on http://localhost:3000
+
+The frontend build embeds the browser-reachable URLs from `.env.local`
+(`NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_MEDIA_URL`).
 
 ## Useful Commands
 
@@ -52,31 +54,33 @@ Frontend runs on http://localhost:3000
 
 ```bash
 # Start all services
-docker-compose up -d
+docker compose up -d --build
 
 # Stop all services
-docker-compose down
+docker compose down
 
 # View logs
-docker-compose logs -f mongodb
-docker-compose logs -f nginx-minio
+docker compose logs -f mongodb
+docker compose logs -f garage
 ```
 
 ### Access Database
 
 ```bash
 # MongoDB shell
-docker-compose exec mongodb mongosh
+docker compose exec mongodb mongosh
 
 # Common commands
 db.chats.find()                    # List all chats
 db.chats.deleteOne({_id: ObjectId('...')})  # Delete chat
 ```
 
-### Access MinIO
+### Access Garage
 
-- Console: http://localhost:9001
-- Credentials: minioadmin / minioadmin123
+- Admin GUI: http://localhost:3903
+- Login: the `admin_token` value from `garage/garage.toml`
+- S3 API (used by the app and any S3 client): http://localhost:3900
+- Bucket and key are created automatically on first start
 
 ### Build & Start
 
@@ -85,7 +89,7 @@ db.chats.deleteOne({_id: ObjectId('...')})  # Delete chat
 cd api && npm run dev
 
 # Frontend
-cd app && npm run dev
+cd app && npm run lint && npx tsc --noEmit && npm run build && npm start
 
 # Production build
 cd app && npm run build && npm start
@@ -96,14 +100,18 @@ cd app && npm run build && npm start
 **api/.env** (see api/.env.example):
 ```
 MONGODB_URI=mongodb://admin:password@localhost:27017/
-MINIO_ENDPOINT=localhost
-MINIO_PORT=9000
-MINIO_BUCKET_NAME=wacbi-bucket
+S3_ENDPOINT_URL=http://localhost:3900
+S3_REGION=garage
+S3_ACCESS_KEY=...
+S3_SECRET_KEY=...
+S3_BUCKET_NAME=wacbi-bucket
+MEDIA_PUBLIC_URL=http://localhost:3900/wacbi-bucket/
 ```
 
 **app/.env.local**:
 ```
 NEXT_PUBLIC_API_URL=http://localhost:8080/api
+NEXT_PUBLIC_MEDIA_URL=http://localhost:3900/wacbi-bucket/
 ```
 
 ## Troubleshooting
@@ -116,14 +124,14 @@ kill -9 <PID>      # Kill it
 
 **MongoDB connection failed:**
 ```bash
-docker-compose logs mongodb
-docker-compose restart mongodb
+docker compose logs mongodb
+docker compose restart mongodb
 ```
 
 **API not responding:**
 ```bash
 curl http://localhost:8080/api/health
-docker-compose logs api
+docker compose logs api
 ```
 
 That's it! Start developing. For API documentation, see the Wiki.

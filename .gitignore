@@ -1,5 +1,4 @@
 node_modules/
-package-lock.json
 yarn.lock
 pnpm-lock.yaml
 
@@ -24,6 +23,5 @@ yarn-debug.log*
 mongo/
 mongodb_data/
 mongodb_config/
-minio_data1_1/
-minio_data1_2/
 volumes/
+*.tsbuildinfo

@@ -1,73 +1,34 @@
-# Settings and configurations that are common for all containers
-x-minio-common: &minio-common
-  image: quay.io/minio/minio
-  command: server --console-address ":9001" http://minio1/data{1...2}
-  expose:
-    - "9000"
-    - "9001"
-  healthcheck:
-    test: ["CMD", "mc", "ready", "local"]
-    interval: 5s
-    timeout: 5s
-    retries: 5
-
 services:
-  # Frontend application (Next.js)
-  app:
-    build:
-      context: ./app
-      dockerfile: Dockerfile
-    container_name: wacbi-app
-    ports:
-      - "3000:3000"
-    environment:
-      - NODE_ENV=production
-      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:8080/api}
-    depends_on:
-      api:
-        condition: service_healthy
+  # Object storage (Garage, S3-compatible, AGPL-3.0)
+  garage:
+    container_name: wacbi-garage
+    image: dxflrs/garage:v2.6.0
+    command: /garage server --single-node --default-bucket
     restart: unless-stopped
-    networks:
-      - wacbi-network
-
-  # Backend API (Node.js Express)
-  api:
-    build:
-      context: ./api
-      dockerfile: Dockerfile
-    container_name: wacbi-api
-    ports:
-      - "8080:8080"
+    volumes:
+      - ./garage/garage.toml:/etc/garage.toml:ro
+      - garage_data:/var/lib/garage/data
+      - garage_meta:/var/lib/garage/meta
     environment:
-      - NODE_ENV=production
-      - MONGODB_URI=mongodb://${MONGO_INITDB_ROOT_USERNAME}:${MONGO_INITDB_ROOT_PASSWORD}@mongodb:27017/
-      - MONGO_INITDB_ROOT_USERNAME=${MONGO_INITDB_ROOT_USERNAME}
-      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_INITDB_ROOT_PASSWORD}
-      - MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY}
-      - MINIO_SECRET_KEY=${MINIO_SECRET_KEY}
-      - MINIO_ENDPOINT=nginx-minio
-      - MINIO_PORT=9000
-      - MINIO_USE_SSL=false
-      - MINIO_BUCKET_NAME=${MINIO_BUCKET_NAME:-wacbi-bucket}
-    depends_on:
-      mongodb:
-        condition: service_healthy
-      nginx-minio:
-        condition: service_healthy
-    restart: unless-stopped
-    networks:
-      - wacbi-network
+      - GARAGE_DEFAULT_ACCESS_KEY=${S3_ACCESS_KEY}
+      - GARAGE_DEFAULT_SECRET_KEY=${S3_SECRET_KEY}
+      - GARAGE_DEFAULT_BUCKET=${S3_BUCKET_NAME:-wacbi-bucket}
+    ports:
+      - "3900:3900"
+      - "3903:3903"
     healthcheck:
-      test: ["CMD", "node", "-e", "require('http').get('http://localhost:8080/api/health', (r) => {if (r.statusCode !== 200) throw new Error(r.statusCode)})"]
-      interval: 30s
-      timeout: 10s
-      start_period: 40s
-      retries: 3
+      test: ["CMD", "/garage", "status"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+    networks:
+      - wacbi-network
 
   # MongoDB
   mongodb:
     container_name: wacbi-mongodb
-    image: mongo:6.0
+    image: mongo:8.0
     restart: unless-stopped
     environment:
       - MONGO_INITDB_ROOT_USERNAME=${MONGO_INITDB_ROOT_USERNAME}
@@ -80,56 +41,67 @@ services:
     networks:
       - wacbi-network
     healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
       interval: 10s
       timeout: 5s
       start_period: 40s
       retries: 5
 
-  # MinIO object storage
-  minio1:
-    container_name: wacbi-minio1
-    <<: *minio-common
-    hostname: minio1
+  # Backend API (Node.js Express)
+  api:
+    container_name: wacbi-api
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    restart: unless-stopped
     environment:
-      - MINIO_ROOT_USER=${MINIO_ACCESS_KEY}
-      - MINIO_ROOT_PASSWORD=${MINIO_SECRET_KEY}
-    volumes:
-      - minio_data1_1:/data1
-      - minio_data1_2:/data2
+      - NODE_ENV=production
+      - MONGODB_URI=mongodb://${MONGO_INITDB_ROOT_USERNAME}:${MONGO_INITDB_ROOT_PASSWORD}@mongodb:27017/
+      - S3_ENDPOINT_URL=http://garage:3900
+      - S3_REGION=garage
+      - S3_ACCESS_KEY=${S3_ACCESS_KEY}
+      - S3_SECRET_KEY=${S3_SECRET_KEY}
+      - S3_BUCKET_NAME=${S3_BUCKET_NAME:-wacbi-bucket}
+      - MEDIA_PUBLIC_URL=${NEXT_PUBLIC_API_URL:-http://localhost:8080/api}/media/
+    ports:
+      - "8080:8080"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      garage:
+        condition: service_healthy
     networks:
       - wacbi-network
 
-  # Nginx reverse proxy for MinIO
-  nginx-minio:
-    container_name: wacbi-minio-nginx
-    image: nginx:1.25-alpine
-    hostname: nginx-minio
-    volumes:
-      - ./minio/nginx.conf:/etc/nginx/nginx.conf:ro
-    ports:
-      - "9000:9000"
-      - "9001:9001"
-    depends_on:
-      - minio1
+  # Frontend application (Next.js)
+  app:
+    container_name: wacbi-app
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+      args:
+        - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:8080/api}
+        - NEXT_PUBLIC_MEDIA_URL=${NEXT_PUBLIC_API_URL:-http://localhost:8080/api}/media/
     restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - API_INTERNAL_URL=http://api:8080/api
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
     networks:
       - wacbi-network
-    healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:9000/minio/health/live"]
-      interval: 10s
-      timeout: 5s
-      start_period: 40s
-      retries: 3
 
 volumes:
   mongodb_data:
     driver: local
   mongodb_config:
     driver: local
-  minio_data1_1:
+  garage_data:
     driver: local
-  minio_data1_2:
+  garage_meta:
     driver: local
 
 networks:

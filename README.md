@@ -10,17 +10,17 @@ A web application to upload, store, and visualize WhatsApp chat backups.
 
 - Upload WhatsApp chat backup files (.zip)
 - Store and retrieve messages from MongoDB
-- Store and manage media attachments via MinIO
+- Store and manage media attachments via Garage (S3-compatible, self-hosted)
 - Browse chat history with a modern web interface
 - Search and manage chats
 - View attachments within conversations
 
 ## Tech Stack
 
-- **Frontend**: Next.js 14, React, TypeScript, Tailwind CSS, Shadcn/ui
-- **Backend**: Node.js, Express
-- **Database**: MongoDB
-- **Storage**: MinIO (S3-compatible)
+- **Frontend**: Next.js 16, React 19, TypeScript, Tailwind CSS, Shadcn/ui
+- **Backend**: Node.js 24, Express 5
+- **Database**: MongoDB 8
+- **Storage**: Garage (S3-compatible, AGPL-3.0, self-hosted)
 - **Deployment**: Docker & Docker Compose
 
 ## Quick Start
@@ -36,13 +36,13 @@ A web application to upload, store, and visualize WhatsApp chat backups.
 
 2. **Start services**
    ```bash
-   docker-compose up -d
+   docker compose up -d --build
    ```
 
 3. **Access the application**
    - Frontend: http://localhost:3000
    - API: http://localhost:8080/api
-   - MinIO Console: http://localhost:9001 (minioadmin/minioadmin123)
+   - Garage admin GUI: http://localhost:3903 (login with `admin_token` from `garage/garage.toml`)
 
 ## Roadmap
 

@@ -1,0 +1,19 @@
+# Garage single-node object storage (AGPL-3.0) - https://garagehq.deuxfleurs.fr
+# For real deployments regenerate: rpc_secret = `openssl rand -hex 32`, admin_token = `openssl rand -base64 32`
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+
+replication_factor = 1
+
+rpc_bind_addr = "[::]:3901"
+rpc_public_addr = "127.0.0.1:3901"
+rpc_secret = "753ecc46f74cc2456f1a0c1dd0e5b62ff589b6cd123457ddab98e938583228ce"
+
+[s3_api]
+s3_region = "garage"
+api_bind_addr = "[::]:3900"
+
+[admin]
+api_bind_addr = "[::]:3903"
+admin_token = "9NnuFy9R6cl66x0cVdNEnIW+1YnVfjviI+S+4TqzRr0="

@@ -2,6 +2,8 @@ import React from 'react';
 import Image from 'next/image';
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 
+const mediaBaseURL = process.env.NEXT_PUBLIC_MEDIA_URL || 'http://localhost:8080/api/media/';
+
 interface ChatBubbleProps {
     message: string;
     author: string;
@@ -39,14 +41,14 @@ const ChatBubble: React.FC<ChatBubbleProps> = ({ message, author, sender, date }
                 <p className="font-medium" style={sender ? {} : { color: authorColor }}>{sender ? "You" : author}</p>
                 <div>
                     {
-                        message.startsWith("http://localhost:9000/") ? (
-                            message.endsWith('.mp4') ? (
+                        message.trim().startsWith(mediaBaseURL) ? (
+                            message.trim().endsWith('.mp4') ? (
                                 <video controls>
-                                  <source src={message} type="video/mp4" />
+                                  <source src={message.trim()} type="video/mp4" />
                                   Your browser does not support the video tag.
                                 </video>
                               ) : 
-                              <Image src={message} alt={message} width={0} height={0} sizes="100vw" style={{ width: '100%', height: 'auto' }}/>
+                              <Image src={message.trim()} alt={message} width={0} height={0} sizes="100vw" style={{ width: '100%', height: 'auto' }} unoptimized/>
                         ) :
                             message.split('\n').map((line, index) => (
                                 <React.Fragment key={index}>

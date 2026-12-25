@@ -15,7 +15,12 @@ export default function ChatList() {
     const [chats, setChats] = useState<Chat[]>([]);
 
     useEffect(() => {
-        getChats().then(data => setChats(data));
+        const refresh = () => {
+            getChats().then(data => setChats(data));
+        };
+        refresh();
+        window.addEventListener("chats:updated", refresh);
+        return () => window.removeEventListener("chats:updated", refresh);
     }, []);
 
     return <ChatTable columns={columns} data={chats} />

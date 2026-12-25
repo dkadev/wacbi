@@ -18,10 +18,7 @@ app.use(express.json());
 app.use("/api", routes);
 
 const uri = process.env.MONGODB_URI;
-const client = new MongoClient(uri, {
-    useNewUrlParser: true,
-    useUnifiedTopology: true,
-});
+const client = new MongoClient(uri);
 
 async function createDefaultCollection(database) {
     try {
@@ -40,34 +37,31 @@ async function createDefaultCollection(database) {
     }
 }
 
-const Minio = require("minio");
+const { S3Client, HeadBucketCommand, CreateBucketCommand } = require("@aws-sdk/client-s3");
 
-const minioClient = new Minio.Client({
-    endPoint: process.env.MINIO_ENDPOINT,
-    port: parseInt(process.env.MINIO_PORT, 10),
-    useSSL: process.env.MINIO_USE_SSL === "true",
-    accessKey: process.env.MINIO_ACCESS_KEY,
-    secretKey: process.env.MINIO_SECRET_KEY,
+const s3Client = new S3Client({
+    endpoint: process.env.S3_ENDPOINT_URL || "http://localhost:3900",
+    region: process.env.S3_REGION || "garage",
+    forcePathStyle: true,
+    credentials: {
+        accessKeyId: process.env.S3_ACCESS_KEY,
+        secretAccessKey: process.env.S3_SECRET_KEY,
+    },
 });
 
 // Create default bucket if it doesn't exist
 async function createDefaultBucket() {
+    const bucket = process.env.S3_BUCKET_NAME;
     try {
-        const bucketExists = await minioClient.bucketExists(
-            process.env.MINIO_BUCKET_NAME
-        );
-        if (!bucketExists) {
-            await minioClient.makeBucket(process.env.MINIO_BUCKET_NAME);
-            console.log(
-                "Default bucket " + process.env.MINIO_BUCKET_NAME + " created."
-            );
-        } else {
-            console.log(
-                "Bucket " + process.env.MINIO_BUCKET_NAME + " already exists."
-            );
-        }
+        await s3Client.send(new HeadBucketCommand({ Bucket: bucket }));
+        console.log("Bucket " + bucket + " already exists.");
     } catch (error) {
-        console.error("Error creating default bucket:", error);
+        if (error.name === "NotFound" || error.$metadata?.httpStatusCode === 404) {
+            await s3Client.send(new CreateBucketCommand({ Bucket: bucket }));
+            console.log("Default bucket " + bucket + " created.");
+        } else {
+            console.error("Error creating default bucket:", error);
+        }
     }
 }
 
@@ -79,9 +73,10 @@ async function startServer() {
         await createDefaultBucket();
 
         app.locals.db = database;
-        app.locals.minioClient = minioClient;
-        app.locals.minioBucket = process.env.MINIO_BUCKET_NAME;
-        app.locals.minioURL = `http://${process.env.MINIO_ENDPOINT}:${process.env.MINIO_PORT}/${process.env.MINIO_BUCKET_NAME}/`;
+        app.locals.s3Client = s3Client;
+        app.locals.s3Bucket = process.env.S3_BUCKET_NAME;
+        app.locals.publicMediaURL = process.env.MEDIA_PUBLIC_URL
+            || 'http://localhost:8080/api/media/';
 
         app.listen(port, () => {
             console.log(`Server is running on http://localhost:${port}`);

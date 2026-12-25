@@ -75,8 +75,7 @@ export const columns: ColumnDef<Chat>[] = [
                 if (!response.ok) {
                     throw new Error("Failed to delete chat")
                 }
-                console.log("Chat deleted successfully")
-                // Optionally, refresh the data or update the UI
+                window.dispatchEvent(new Event("chats:updated"))
             } catch (error) {
                 console.error("Error deleting chat:", error)
             }

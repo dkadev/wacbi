@@ -5,7 +5,6 @@ import ChatBubble from "@/components/chat/ChatBubble";
 interface ChatWindowProps {
     title: string;
     messages: {
-        id: number;
         author: string;
         content: string;
         date: string;
@@ -21,8 +20,8 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ title, messages }) => {
                 </CardTitle>
             </CardHeader>
             <CardContent className="p-4 flex flex-col gap-4 overflow-auto max-h-[calc(100vh-20vh)]">
-                {messages.map((msg) => (
-                    <ChatBubble key={msg.id} message={msg.content} author={msg.author} sender={msg.author === 'Alex Rivera'} date={msg.date} />
+                {messages.map((msg, index) => (
+                    <ChatBubble key={index} message={msg.content} author={msg.author} sender={msg.author === 'Alex Rivera'} date={msg.date} />
                 ))}
             </CardContent>
             <CardFooter className="bg-muted rounded-b-md px-4 py-3 flex items-center gap-2">

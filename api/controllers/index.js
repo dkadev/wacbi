@@ -1,6 +1,15 @@
 const path = require("path");
 const AdmZip = require("adm-zip");
 const { ObjectId } = require('mongodb');
+const { PutObjectCommand, GetObjectCommand } = require("@aws-sdk/client-s3");
+
+const emojiPattern = /[\u{1F000}-\u{1FAFF}\u{1F1E6}-\u{1F1FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/gu;
+
+function repairEncoding(text) {
+    const score = (value) => (value.match(emojiPattern) || []).length;
+    const repaired = Buffer.from(text, "latin1").toString("utf8");
+    return score(repaired) > score(text) ? repaired : text;
+}
 
 const getRoot = (req, res) => {
     res.send("Hello, this is the root of the API!");
@@ -43,30 +52,17 @@ const uploadChat = async (req, res) => {
     const zipEntries = zip.getEntries();
 
     let chatFile = null;
+    const attachments = [];
 
     zipEntries.forEach((entry) => {
         if (entry.entryName === "_chat.txt") {
             chatFile = entry;
             console.log("Proccessing chat file:", entry.entryName);
         } else {
-            // Save the attachment to Minio
-            const attachmentName = path.basename(entry.entryName);
-            const attachmentBuffer = entry.getData();
-            console.log("Proccessing attachment:", attachmentName);
-            // Save the attachment to Minio
-            req.app.locals.minioClient.putObject(
-                req.app.locals.minioBucket,
-                attachmentName,
-                attachmentBuffer,
-                (err, etag) => {
-                    if (err) {
-                        console.error(
-                            "Error uploading attachment to Minio:",
-                            err
-                        );
-                    }
-                }
-            );
+            attachments.push({
+                name: path.basename(entry.entryName),
+                buffer: entry.getData(),
+            });
         }
     });
 
@@ -74,30 +70,50 @@ const uploadChat = async (req, res) => {
         return res.status(400).send("_chat.txt not found in the zip file.");
     }
 
+    const s3Client = req.app.locals.s3Client;
+    const bucket = req.app.locals.s3Bucket;
+    for (const attachment of attachments) {
+        try {
+            await s3Client.send(new PutObjectCommand({
+                Bucket: bucket,
+                Key: attachment.name,
+                Body: attachment.buffer,
+            }));
+            console.log("Proccessing attachment:", attachment.name);
+        } catch (error) {
+            console.error("Error uploading attachment to storage:", error);
+            return res.status(500).send("Error uploading attachment to storage.");
+        }
+    }
+
     const chatData = chatFile.getData().toString("utf8");
-    const chatName = path.basename(
+    const chatName = repairEncoding(path.basename(
         req.file.originalname,
         path.extname(req.file.originalname)
-    );
+    ));
     const cleanData = chatData.replace(/[\u200E\u202A\u202C\u200F]/g, '');
 
     const messagePattern = /^\[(\d{1,2}\/\d{1,2}\/\d{2})(?:,? ?(\d{1,2}:\d{2}:\d{2}))\] (.*?): (.*)$/m;
     const attachmentPattern = /<adjunto: (.*\.(webp|jpg|mp4|jpeg|png|gif))>/;
-    const lines = cleanData.split("\n");
+    const lines = cleanData.split(/\r?\n/);
     const messages = [];
     let currentMessage = null;
+
+    const pushMessage = (message) => {
+        messages.push({ ...message, content: repairEncoding(message.content) });
+    };
 
     lines.forEach((line) => {
         const match = line.match(messagePattern);
         if (match) {
             if (currentMessage) {
-                messages.push(currentMessage);
+                pushMessage(currentMessage);
             }
-            // Check if the message has an attachment and construct the message content as a minio URL
+            // Check if the message has an attachment and construct the message content as a public media URL
             const attachmentMatch = match[4].match(attachmentPattern);
             if (attachmentMatch) {
                 const attachmentName = attachmentMatch[1];
-                const attachmentUrl = `${req.app.locals.minioURL}${attachmentName}`;
+                const attachmentUrl = `${req.app.locals.publicMediaURL}${attachmentName}`;
                 currentMessage = {
                     date: `${match[1]} ${match[2]}`,
                     author: match[3],
@@ -110,20 +126,20 @@ const uploadChat = async (req, res) => {
                     content: match[4],
                 };
             }
-        } else if (currentMessage && !line.match(messagePattern)) {
+        } else if (currentMessage && line.length > 0 && !line.match(messagePattern)) {
             currentMessage.content += `\n${line}`;
         }
     });
 
     if (currentMessage) {
-        messages.push(currentMessage);
+        pushMessage(currentMessage);
     }
 
     const dateFirstMessage = messages.length > 0 ? messages[0].date : null;
     const dateLastMessage =
         messages.length > 0 ? messages[messages.length - 1].date : null;
     const totalMessages = messages.length;
-    const totalAttachments = messages.filter((m) => m.content.startsWith(req.app.locals.minioURL)).length;
+    const totalAttachments = messages.filter((m) => m.content.startsWith(req.app.locals.publicMediaURL)).length;
 
     const chatDataForDB = {
         chatName: chatName,
@@ -173,10 +189,43 @@ const deleteChat = async (req, res) => {
     }
 };
 
+const getMedia = async (req, res) => {
+    const key = req.params.key;
+    const s3Client = req.app.locals.s3Client;
+    const bucket = req.app.locals.s3Bucket;
+
+    try {
+        const response = await s3Client.send(new GetObjectCommand({
+            Bucket: bucket,
+            Key: key,
+        }));
+
+        const contentTypes = {
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".png": "image/png",
+            ".gif": "image/gif",
+            ".webp": "image/webp",
+            ".mp4": "video/mp4",
+            ".webm": "video/webm",
+        };
+        const contentType = contentTypes[path.extname(key).toLowerCase()] || "application/octet-stream";
+        res.setHeader("Content-Type", contentType);
+        if (response.ContentLength) {
+            res.setHeader("Content-Length", String(response.ContentLength));
+        }
+        response.Body.pipe(res);
+    } catch (error) {
+        console.error("Error fetching media from storage:", error);
+        res.status(404).send("Media not found.");
+    }
+};
+
 module.exports = {
     getRoot,
     getChats,
     getChatData,
     uploadChat,
     deleteChat,
+    getMedia,
 };

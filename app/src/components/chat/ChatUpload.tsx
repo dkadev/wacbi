@@ -34,6 +34,7 @@ const ChatUpload: React.FC = () => {
                 });
 
                 if (response.ok) {
+                    window.dispatchEvent(new Event("chats:updated"));
                     setOpen(false);
                 }
                 

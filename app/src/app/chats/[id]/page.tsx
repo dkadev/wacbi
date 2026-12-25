@@ -2,8 +2,8 @@ import ChatWindow from "@/components/chat/ChatWindow";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 
 async function getChat(id: string): Promise<any>{
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
-    const res = await fetch(`${apiUrl}/chats/${id}`);
+    const apiUrl = process.env.API_INTERNAL_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
+    const res = await fetch(`${apiUrl}/chats/${id}`, { cache: 'no-store' });
     if (!res.ok) {
         throw new Error('Failed to fetch messages');
     }
@@ -14,9 +14,10 @@ async function getChat(id: string): Promise<any>{
 export default async function ChatDetails({
     params,
 }: {
-    params: { id: string }
+    params: Promise<{ id: string }>
 }) {
-    const chat = await getChat(params.id)
+    const { id } = await params
+    const chat = await getChat(id)
 
     return (
         <>
