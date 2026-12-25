@@ -7,6 +7,7 @@ import { Maximize2 } from "lucide-react"
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { formatChatTime } from "@/lib/chat-dates"
 import { detectMediaType } from "@/lib/media-types"
+import { splitOnQuery } from "@/lib/search"
 import { MediaViewer } from "@/components/chat/MediaViewer"
 
 const ACCOUNT_OWNER = process.env.NEXT_PUBLIC_ACCOUNT_NAME || "Alex Rivera"
@@ -27,6 +28,7 @@ interface ChatBubbleProps {
     message: string
     author: string
     date: string
+    highlight?: string
 }
 
 interface ViewerState {
@@ -45,7 +47,7 @@ const generateHash = (input: string) => {
     return Math.abs(hash)
 }
 
-const ChatBubble: React.FC<ChatBubbleProps> = ({ message, author, date }) => {
+const ChatBubble: React.FC<ChatBubbleProps> = ({ message, author, date, highlight }) => {
     const sender = author === ACCOUNT_OWNER
     const authorColor =
         AUTHOR_COLORS[generateHash(author) % AUTHOR_COLORS.length]
@@ -206,6 +208,22 @@ const ChatBubble: React.FC<ChatBubbleProps> = ({ message, author, date }) => {
                                     >
                                         {line}
                                     </a>
+                                ) : highlight ? (
+                                    splitOnQuery(line, highlight).map(
+                                        (segment, position) =>
+                                            segment.match ? (
+                                                <mark
+                                                    key={position}
+                                                    className="rounded-sm bg-yellow-200 text-inherit dark:bg-yellow-500/40"
+                                                >
+                                                    {segment.text}
+                                                </mark>
+                                            ) : (
+                                                <span key={position}>
+                                                    {segment.text}
+                                                </span>
+                                            )
+                                    )
                                 ) : (
                                     line
                                 )}

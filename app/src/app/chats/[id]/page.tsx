@@ -13,16 +13,29 @@ async function getChat(id: string): Promise<any>{
 
 export default async function ChatDetails({
     params,
+    searchParams,
 }: {
     params: Promise<{ id: string }>
+    searchParams: Promise<{ q?: string; m?: string }>
 }) {
     const { id } = await params
+    const { q, m } = await searchParams
     const chat = await getChat(id)
+
+    const initialQuery =
+        typeof q === "string" && q.trim().length > 0 ? q.trim() : undefined
+    const initialMessageIndex =
+        typeof m === "string" && /^\d+$/.test(m) ? Number(m) : undefined
 
     return (
         <>
             <div className="container mx-auto p-10">
-                <ChatWindow title={chat.chatName} messages={chat.messages} />
+                <ChatWindow
+                    title={chat.chatName}
+                    messages={chat.messages}
+                    initialQuery={initialQuery}
+                    initialMessageIndex={initialMessageIndex}
+                />
             </div>
         </>
     )

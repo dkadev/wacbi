@@ -5,6 +5,28 @@ const { PutObjectCommand, GetObjectCommand } = require("@aws-sdk/client-s3");
 
 const emojiPattern = /[\u{1F000}-\u{1FAFF}\u{1F1E6}-\u{1F1FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/gu;
 
+const MAX_SEARCH_RESULTS = 50;
+const MAX_QUERY_LENGTH = 200;
+const SNIPPET_CONTEXT = 60;
+const attachmentContentPattern = /^https?:\/\//i;
+const regexMetaPattern = /[.*+?^${}()|[\]\\]/g;
+
+function escapeRegexLiteral(query) {
+    return query.replace(regexMetaPattern, "\\$&");
+}
+
+function buildSnippet(content, query) {
+    const at = content.toLowerCase().indexOf(query.toLowerCase());
+    if (at < 0) {
+        return content.slice(0, SNIPPET_CONTEXT * 2);
+    }
+    const start = Math.max(0, at - SNIPPET_CONTEXT);
+    const end = Math.min(content.length, at + query.length + SNIPPET_CONTEXT);
+    const prefix = start > 0 ? "…" : "";
+    const suffix = end < content.length ? "…" : "";
+    return `${prefix}${content.slice(start, end)}${suffix}`;
+}
+
 function repairEncoding(text) {
     const score = (value) => (value.match(emojiPattern) || []).length;
     const repaired = Buffer.from(text, "latin1").toString("utf8");
@@ -164,6 +186,102 @@ const uploadChat = async (req, res) => {
     }
 };
 
+const searchMessages = async (req, res) => {
+    const query = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    if (!query) {
+        return res.status(400).send("Search query 'q' is required.");
+    }
+    if (query.length > MAX_QUERY_LENGTH) {
+        return res.status(400).send("Search query is too long.");
+    }
+
+    const pattern = escapeRegexLiteral(query);
+    const database = req.app.locals.db;
+    try {
+        const collection = database.collection("chats");
+        const pipeline = [
+            { $unwind: { path: "$messages", includeArrayIndex: "messageIndex" } },
+            {
+                $match: {
+                    "messages.content": { $not: { $regex: attachmentContentPattern.source } },
+                    $expr: {
+                        $regexMatch: {
+                            input: "$messages.content",
+                            regex: pattern,
+                            options: "i",
+                        },
+                    },
+                },
+            },
+            {
+                $addFields: {
+                    dateParts: {
+                        $regexFind: {
+                            input: "$messages.date",
+                            regex: "^(\\d{1,2})/(\\d{1,2})/(\\d{2}) (\\d{1,2}):(\\d{2}):(\\d{2})$",
+                        },
+                    },
+                },
+            },
+            {
+                $addFields: {
+                    messageDate: {
+                        $dateFromString: {
+                            dateString: {
+                                $cond: {
+                                    if: {
+                                        $eq: [
+                                            { $size: { $ifNull: ["$dateParts.captures", []] } },
+                                            6,
+                                        ],
+                                    },
+                                    then: {
+                                        $concat: [
+                                            { $arrayElemAt: ["$dateParts.captures", 0] }, "/",
+                                            { $arrayElemAt: ["$dateParts.captures", 1] }, "/20",
+                                            { $arrayElemAt: ["$dateParts.captures", 2] }, " ",
+                                            { $arrayElemAt: ["$dateParts.captures", 3] }, ":",
+                                            { $arrayElemAt: ["$dateParts.captures", 4] }, ":",
+                                            { $arrayElemAt: ["$dateParts.captures", 5] },
+                                        ],
+                                    },
+                                    else: "",
+                                },
+                            },
+                            format: "%d/%m/%Y %H:%M:%S",
+                            timezone: "UTC",
+                            onError: null,
+                        },
+                    },
+                },
+            },
+            { $sort: { messageDate: -1, chatName: 1, messageIndex: 1 } },
+            { $limit: MAX_SEARCH_RESULTS },
+            {
+                $project: {
+                    _id: 0,
+                    chatId: { $toString: "$_id" },
+                    chatName: 1,
+                    messageIndex: 1,
+                    author: "$messages.author",
+                    date: "$messages.date",
+                    content: "$messages.content",
+                },
+            },
+        ];
+
+        const rows = await collection.aggregate(pipeline).toArray();
+        const results = rows.map((row) => ({
+            ...row,
+            snippet: buildSnippet(row.content, query),
+        }));
+        res.json({ query, total: results.length, results });
+    } catch (error) {
+        console.error("Error searching messages from MongoDB:", error);
+        res.status(500).send("Error searching messages.");
+    }
+};
+
 const deleteChat = async (req, res) => {
     const chatId = req.params.id;
     console.log("Received chat ID for deletion:", chatId);
@@ -228,4 +346,6 @@ module.exports = {
     uploadChat,
     deleteChat,
     getMedia,
+    searchMessages,
+    escapeRegexLiteral,
 };

@@ -4,7 +4,7 @@ const { MongoClient } = require("mongodb");
 require("dotenv").config();
 
 const app = express();
-const port = 8080;
+const port = Number(process.env.PORT) || 8080;
 
 const routes = require("./routes");
 
