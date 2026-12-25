@@ -49,7 +49,10 @@ const ChatUpload: React.FC = () => {
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button disabled={isLoading}>
+                <Button
+                    disabled={isLoading}
+                    className="bg-success text-success-foreground hover:bg-success/90"
+                >
                     <Upload className="mr-2 h-4 w-4" /> Upload
                 </Button>
             </DialogTrigger>

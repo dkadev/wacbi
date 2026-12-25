@@ -16,34 +16,33 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-    AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
-
 // This type is used to define the shape of our data.
 // You can use a Zod schema here if you want.
 export type Chat = {
-    _id(_id: any): void
-    id: string
-    name: string
-    date_first_message: string
-    date_last_message: string
-    message_count: number
-    attachment_count: number
+    _id: string
+    chatName: string
+    dateFirstMessage: string
+    dateLastMessage: string
+    totalMessages: number
+    totalAttachments: number
+}
+
+export interface ChatTableMeta {
+    openDeleteDialog: (chat: Chat) => void
 }
 
 export const columns: ColumnDef<Chat>[] = [
     {
         accessorKey: "chatName",
         header: "Name",
+        cell: ({ row }) => (
+            <Link
+                href={`/chats/${row.original._id}`}
+                className="font-medium hover:underline"
+            >
+                {row.original.chatName}
+            </Link>
+        ),
     },
     {
         accessorKey: "dateFirstMessage",
@@ -61,77 +60,49 @@ export const columns: ColumnDef<Chat>[] = [
         accessorKey: "totalAttachments",
         header: "Attachments",
     },
-{
-    id: "actions",
-    cell: ({ row }) => {
-        const chat = row.original
+    {
+        id: "actions",
+        cell: ({ row, table }) => {
+            const chat = row.original
+            const meta = table.options.meta as ChatTableMeta | undefined
 
-        const handleDelete = async () => {
-            const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
-            try {
-                const response = await fetch(`${apiUrl}/chats/${chat._id}`, {
-                    method: "DELETE",
-                })
-                if (!response.ok) {
-                    throw new Error("Failed to delete chat")
-                }
-                window.dispatchEvent(new Event("chats:updated"))
-            } catch (error) {
-                console.error("Error deleting chat:", error)
-            }
-        }
-
-        return (
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="h-8 w-8 p-0">
-                        <span className="sr-only">Open menu</span>
-                        <MoreHorizontal className="h-4 w-4" />
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="center">
-                    <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                    <DropdownMenuItem
-                        onClick={() =>
-                            navigator.clipboard.writeText(chat._id.toString())
-                        }
+            return (
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button
+                            variant="ghost"
+                            className="h-8 w-8 p-0"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <span className="sr-only">Open menu</span>
+                            <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
+                        align="center"
+                        onClick={(e) => e.stopPropagation()}
                     >
-                        Copy ID
-                    </DropdownMenuItem>
-                    <DropdownMenuItem>
-                        <Link href={`/chats/${chat._id}`}>View chat</Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                            <Button variant="destructive">
-                                <Trash className="mr-2 h-4 w-4" /> Delete
-                            </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                            <AlertDialogHeader>
-                                <AlertDialogTitle>
-                                    Are you absolutely sure?
-                                </AlertDialogTitle>
-                                <AlertDialogDescription>
-                                    This action cannot be undone. This will
-                                    permanently delete chat and
-                                    remove related data from database.
-                                </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                                <AlertDialogCancel>
-                                    Cancel
-                                </AlertDialogCancel>
-                                <AlertDialogAction onClick={handleDelete}>
-                                    Continue
-                                </AlertDialogAction>
-                            </AlertDialogFooter>
-                        </AlertDialogContent>
-                    </AlertDialog>
-                </DropdownMenuContent>
-            </DropdownMenu>
-        )
+                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                        <DropdownMenuItem
+                            onClick={() =>
+                                navigator.clipboard.writeText(String(chat._id))
+                            }
+                        >
+                            Copy ID
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                            className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                            onSelect={(e) => {
+                                e.preventDefault()
+                                meta?.openDeleteDialog(chat)
+                            }}
+                        >
+                            <Trash className="mr-2 h-4 w-4" /> Delete
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            )
+        },
     },
-},
 ]

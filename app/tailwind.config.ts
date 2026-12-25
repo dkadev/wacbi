@@ -52,6 +52,15 @@ const config = {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        success: {
+          DEFAULT: "hsl(var(--success))",
+          foreground: "hsl(var(--success-foreground))",
+        },
+        bubble: {
+          out: "hsl(var(--bubble-out))",
+          in: "hsl(var(--bubble-in))",
+        },
+        wallpaper: "hsl(var(--chat-wallpaper))",
       },
       borderRadius: {
         lg: "var(--radius)",

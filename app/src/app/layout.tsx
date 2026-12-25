@@ -26,7 +26,7 @@ export default function RootLayout({
                     disableTransitionOnChange
                 >
                     <header>
-                        <div className="hidden flex-col md:flex">
+                        <div className="flex flex-col">
                             <div className="border-b">
                                 <div className="container flex h-16 items-center place-content-between px-4">
                                     <MainMenu />

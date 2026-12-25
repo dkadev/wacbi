@@ -2,7 +2,7 @@
   @tailwind components;
   @tailwind utilities;
 
-@layer base {
+  @layer base {
     :root {
       --background: 0 0% 100%;
       --foreground: 240 10% 3.9%;
@@ -10,45 +10,55 @@
       --card-foreground: 240 10% 3.9%;
       --popover: 0 0% 100%;
       --popover-foreground: 240 10% 3.9%;
-      --primary: 142.1 76.2% 36.3%;
-      --primary-foreground: 355.7 100% 97.3%;
+      --primary: 173 86% 20%;
+      --primary-foreground: 0 0% 98%;
       --secondary: 240 4.8% 95.9%;
       --secondary-foreground: 240 5.9% 10%;
       --muted: 240 4.8% 95.9%;
       --muted-foreground: 240 3.8% 46.1%;
       --accent: 240 4.8% 95.9%;
       --accent-foreground: 240 5.9% 10%;
-      --destructive: 0 84.2% 60.2%;
+      --success: 142 70% 49%;
+      --success-foreground: 144 80% 10%;
+      --destructive: 0 72% 45%;
       --destructive-foreground: 0 0% 98%;
       --border: 240 5.9% 90%;
       --input: 240 5.9% 90%;
-      --ring: 142.1 76.2% 36.3%;
+      --ring: 173 86% 20%;
       --radius: 0.5rem;
+      --bubble-out: 111 91% 91%;
+      --bubble-in: 0 0% 100%;
+      --chat-wallpaper: 32 28% 90%;
     }
-  
+
     .dark {
-      --background: 20 14.3% 4.1%;
+      --background: 204 41% 7%;
       --foreground: 0 0% 95%;
-      --card: 24 9.8% 10%;
+      --card: 202 23% 16%;
       --card-foreground: 0 0% 95%;
-      --popover: 0 0% 9%;
+      --popover: 202 23% 16%;
       --popover-foreground: 0 0% 95%;
-      --primary: 142.1 70.6% 45.3%;
-      --primary-foreground: 144.9 80.4% 10%;
-      --secondary: 240 3.7% 15.9%;
+      --primary: 142 70% 49%;
+      --primary-foreground: 144 80% 10%;
+      --secondary: 203 32% 10%;
       --secondary-foreground: 0 0% 98%;
-      --muted: 0 0% 15%;
-      --muted-foreground: 240 5% 64.9%;
-      --accent: 12 6.5% 15.1%;
+      --muted: 203 32% 10%;
+      --muted-foreground: 210 8% 65%;
+      --accent: 203 22% 21%;
       --accent-foreground: 0 0% 98%;
-      --destructive: 0 62.8% 30.6%;
-      --destructive-foreground: 0 85.7% 97.3%;
-      --border: 240 3.7% 15.9%;
-      --input: 240 3.7% 15.9%;
-      --ring: 142.4 71.8% 29.2%;
+      --success: 142 70% 49%;
+      --success-foreground: 144 80% 10%;
+      --destructive: 0 84% 65%;
+      --destructive-foreground: 0 0% 98%;
+      --border: 203 22% 21%;
+      --input: 203 22% 21%;
+      --ring: 142 70% 49%;
+      --bubble-out: 169 100% 18%;
+      --bubble-in: 202 23% 16%;
+      --chat-wallpaper: 204 41% 7%;
     }
   }
-  
+
   @layer base {
     * {
       @apply border-border;

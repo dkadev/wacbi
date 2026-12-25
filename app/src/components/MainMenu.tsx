@@ -17,7 +17,12 @@ import {
 export default function MainMenu() {
     return (
         <>
-            <h2 className="text-lg font-semibold">WACBI: WhatsApp Chat Backup Inspector</h2>
+            <h2 className="text-lg font-semibold">
+                WACBI
+                <span className="hidden md:inline">
+                    : WhatsApp Chat Backup Inspector
+                </span>
+            </h2>
             <NavigationMenu>
                 <NavigationMenuList>
                     <NavigationMenuItem>

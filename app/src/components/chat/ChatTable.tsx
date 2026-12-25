@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useRouter } from "next/navigation"
 
 import {
     ColumnDef,
@@ -20,20 +21,31 @@ import {
     TableRow,
 } from "@/components/ui/table"
 
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+
 import ChatSearch from "@/components/chat/ChatSearch"
 import ChatUpload from "@/components/chat/ChatUpload"
+import { Chat } from "@/components/chat/ChatModel"
 
-interface DataTableProps<TData, TValue> {
-    columns: ColumnDef<TData, TValue>[]
-    data: TData[]
+interface ChatTableProps {
+    columns: ColumnDef<Chat>[]
+    data: Chat[]
 }
 
-export function ChatTable<TData, TValue>({
-    columns,
-    data,
-}: DataTableProps<TData, TValue>) {
+export function ChatTable({ columns, data }: ChatTableProps) {
+    const router = useRouter()
     const [columnFilters, setColumnFilters] =
         React.useState<ColumnFiltersState>([])
+    const [chatToDelete, setChatToDelete] = React.useState<Chat | null>(null)
 
     const table = useReactTable({
         data,
@@ -44,7 +56,31 @@ export function ChatTable<TData, TValue>({
         state: {
             columnFilters,
         },
+        meta: {
+            openDeleteDialog: (chat: Chat) => setChatToDelete(chat),
+        },
     })
+
+    const handleDelete = async () => {
+        if (!chatToDelete) return
+        const apiUrl =
+            process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api"
+        try {
+            const response = await fetch(
+                `${apiUrl}/chats/${chatToDelete._id}`,
+                {
+                    method: "DELETE",
+                }
+            )
+            if (!response.ok) {
+                throw new Error("Failed to delete chat")
+            }
+            setChatToDelete(null)
+            window.dispatchEvent(new Event("chats:updated"))
+        } catch (error) {
+            console.error("Error deleting chat:", error)
+        }
+    }
 
     return (
         <>
@@ -78,9 +114,17 @@ export function ChatTable<TData, TValue>({
                             table.getRowModel().rows.map((row) => (
                                 <TableRow
                                     key={row.id}
+                                    className="cursor-pointer"
                                     data-state={
                                         row.getIsSelected() && "selected"
                                     }
+                                    onClick={(e) => {
+                                        const target = e.target as HTMLElement
+                                        if (target.closest("a, button")) return
+                                        router.push(
+                                            `/chats/${row.original._id}`
+                                        )
+                                    }}
                                 >
                                     {row.getVisibleCells().map((cell) => (
                                         <TableCell key={cell.id}>
@@ -105,6 +149,33 @@ export function ChatTable<TData, TValue>({
                     </TableBody>
                 </Table>
             </div>
+            <AlertDialog
+                open={chatToDelete !== null}
+                onOpenChange={(open) => {
+                    if (!open) setChatToDelete(null)
+                }}
+            >
+                <AlertDialogContent onClick={(e) => e.stopPropagation()}>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>
+                            Are you absolutely sure?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This action cannot be undone. This will
+                            permanently delete chat and
+                            remove related data from database.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>
+                            Cancel
+                        </AlertDialogCancel>
+                        <AlertDialogAction onClick={handleDelete}>
+                            Continue
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </>
     )
 }
