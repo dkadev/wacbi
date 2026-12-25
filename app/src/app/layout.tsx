@@ -1,6 +1,7 @@
 import "./globals.css"
 import type { Metadata } from "next"
 import { Inter } from "next/font/google"
+import { ThemeProvider } from "next-themes"
 
 const inter = Inter({ subsets: ["latin"] })
 
@@ -17,18 +18,24 @@ export default function RootLayout({
     children: React.ReactNode
 }) {
     return (
-        <html lang="en">
+        <html lang="en" suppressHydrationWarning>
             <body className={inter.className}>
-                <header>
-                    <div className="hidden flex-col md:flex">
-                        <div className="border-b">
-                            <div className="container flex h-16 items-center place-content-between px-4">
-                                <MainMenu />
+                <ThemeProvider
+                    attribute="class"
+                    defaultTheme="system"
+                    disableTransitionOnChange
+                >
+                    <header>
+                        <div className="hidden flex-col md:flex">
+                            <div className="border-b">
+                                <div className="container flex h-16 items-center place-content-between px-4">
+                                    <MainMenu />
+                                </div>
                             </div>
                         </div>
-                    </div>
-                </header>
-                <main>{children}</main>
+                    </header>
+                    <main>{children}</main>
+                </ThemeProvider>
             </body>
         </html>
     )
