@@ -44,15 +44,6 @@ A web application to upload, store, and visualize WhatsApp chat backups.
    - API: http://localhost:8080/api
    - Garage admin GUI: http://localhost:3903 (login with `admin_token` from `garage/garage.toml`)
 
-## Roadmap
-
-- [ ] Full-text search in messages
-- [ ] Advanced chat filtering (date range, participants)
-- [ ] Pagination in chats table
-- [ ] Lazy loading for large chat histories
-- [ ] Dark mode UI
-- [ ] Chat export (PDF, CSV)
-
 ## Documentation
 
 For more detailed information:
