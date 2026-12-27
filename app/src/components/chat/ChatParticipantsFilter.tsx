@@ -3,9 +3,19 @@
 import * as React from "react"
 
 import type { Column } from "@tanstack/react-table"
-import { Check } from "lucide-react"
+import { Filter } from "lucide-react"
 
+import {
+    Faceted,
+    FacetedContent,
+    FacetedEmpty,
+    FacetedGroup,
+    FacetedItem,
+    FacetedList,
+    FacetedTrigger,
+} from "@/components/ui/faceted"
 import { Button } from "@/components/ui/button"
+import type { features } from "@/hooks/features"
 
 import type { Chat } from "@/components/chat/ChatModel"
 
@@ -15,7 +25,7 @@ export type ChatParticipantsFilterValue = {
 }
 
 interface ChatParticipantsFilterProps {
-    column: Column<Chat, unknown>
+    column: Column<typeof features, Chat>
 }
 
 interface ParticipantOption {
@@ -57,66 +67,64 @@ const ChatParticipantsFilter: React.FC<ChatParticipantsFilterProps> = ({
         }
     }
 
-    const toggle = (name: string) => {
-        commit(
-            selected.includes(name)
-                ? selected.filter((item) => item !== name)
-                : [...selected, name],
-            mode
-        )
-    }
-
     return (
-        <div className="w-56">
-            <div className="mb-2 flex gap-1">
-                {(["any", "all"] as const).map((optionMode) => (
-                    <Button
-                        key={optionMode}
-                        size="sm"
-                        variant={mode === optionMode ? "default" : "outline"}
-                        className="h-6 flex-1 text-xs uppercase"
-                        onClick={() => commit(selected, optionMode)}
-                    >
-                        {optionMode}
-                    </Button>
-                ))}
-            </div>
-            <div className="max-h-56 overflow-y-auto">
-                {options.map((option) => (
-                    <button
-                        key={option.name}
-                        type="button"
-                        onClick={() => toggle(option.name)}
-                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-accent"
-                    >
-                        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded border">
-                            {selected.includes(option.name) && (
-                                <Check className="h-3 w-3" />
-                            )}
-                        </span>
-                        <span className="truncate">{option.name}</span>
-                        <span className="ml-auto text-xs text-muted-foreground">
-                            {option.chatCount}
-                        </span>
-                    </button>
-                ))}
-                {options.length === 0 && (
-                    <div className="px-2 py-1 text-sm text-muted-foreground">
-                        No participants
-                    </div>
-                )}
-            </div>
-            {selected.length > 0 && (
+        <Faceted
+            multiple
+            value={selected}
+            onValueChange={(values) => commit(values ?? [], mode)}
+        >
+            <FacetedTrigger asChild>
                 <Button
                     variant="ghost"
                     size="sm"
-                    className="mt-1 h-7 w-full text-xs"
-                    onClick={() => commit([], mode)}
+                    className="h-6 w-6 shrink-0 p-0"
+                    aria-label="Filter participants"
                 >
-                    Clear
+                    <Filter className="h-3.5 w-3.5" />
                 </Button>
-            )}
-        </div>
+            </FacetedTrigger>
+            <FacetedContent className="w-56">
+                <div className="flex gap-1 p-2">
+                    {(["any", "all"] as const).map((optionMode) => (
+                        <Button
+                            key={optionMode}
+                            size="sm"
+                            variant={mode === optionMode ? "default" : "outline"}
+                            className="h-6 flex-1 text-xs uppercase"
+                            onClick={(event) => {
+                                event.stopPropagation()
+                                commit(selected, optionMode)
+                            }}
+                        >
+                            {optionMode}
+                        </Button>
+                    ))}
+                </div>
+                <FacetedList>
+                    <FacetedEmpty>No participants</FacetedEmpty>
+                    <FacetedGroup>
+                        {options.map((option) => (
+                            <FacetedItem key={option.name} value={option.name}>
+                                <span className="truncate">{option.name}</span>
+                                <span className="ml-auto text-xs text-muted-foreground">
+                                    {option.chatCount}
+                                </span>
+                            </FacetedItem>
+                        ))}
+                    </FacetedGroup>
+                </FacetedList>
+                {selected.length > 0 && (
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        className="m-2 h-7 w-[calc(100%-1rem)] text-xs"
+                        onClick={() => commit([], mode)}
+                    >
+                        Clear
+                    </Button>
+                )}
+            </FacetedContent>
+        </Faceted>
     )
 }
 

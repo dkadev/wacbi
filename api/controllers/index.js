@@ -119,6 +119,31 @@ function pageSize(value) {
     return Math.min(MAX_PAGE_SIZE, Math.max(1, parsed));
 }
 
+// Summary fields the chats list may be sorted by. Mirrors the sortable
+// columns/params handled in app/src/lib/chat-filters.ts (SORT_FIELDS).
+// Keep both in sync: api/ is CommonJS and cannot import from the Next.js app.
+const SORT_FIELDS = new Set([
+    "chatName",
+    "dateFirstMessage",
+    "dateLastMessage",
+    "totalMessages",
+    "totalAttachments",
+]);
+
+function buildChatsSort(sortParam, orderParam) {
+    const field =
+        typeof sortParam === "string" && SORT_FIELDS.has(sortParam)
+            ? sortParam
+            : null;
+    if (!field) {
+        // Default ordering: upload recency, most recently uploaded first.
+        return { _id: -1 };
+    }
+    const direction = orderParam === "desc" ? -1 : 1;
+    // _id as a secondary key keeps pagination stable across equal values.
+    return { [field]: direction, _id: -1 };
+}
+
 const getChats = async (req, res) => {
     const database = req.app.locals.db;
     try {
@@ -129,7 +154,7 @@ const getChats = async (req, res) => {
         const total = await collection.countDocuments(filter);
         const chats = await collection
             .find(filter, { projection: { messages: 0 } })
-            .sort({ _id: -1 })
+            .sort(buildChatsSort(req.query.sort, req.query.order))
             .skip((page - 1) * limit)
             .limit(limit)
             .toArray();
@@ -462,6 +487,32 @@ const deleteChat = async (req, res) => {
     }
 };
 
+const batchDeleteChats = async (req, res) => {
+    const ids = req.body?.ids;
+    if (
+        !Array.isArray(ids) ||
+        ids.some((id) => typeof id !== "string" || id.length === 0)
+    ) {
+        return res.status(400).send("Request body must be { ids: string[] }.");
+    }
+
+    const database = req.app.locals.db;
+    try {
+        // Ids that are not valid ObjectIds are ignored instead of failing
+        // the whole batch, matching the "unknown ids are ignored" behavior.
+        const objectIds = ids
+            .filter((id) => ObjectId.isValid(id))
+            .map((id) => new ObjectId(id));
+        const result = await database
+            .collection("chats")
+            .deleteMany({ _id: { $in: objectIds } });
+        res.json({ deletedCount: result.deletedCount });
+    } catch (error) {
+        console.error("Error batch deleting chats from MongoDB:", error);
+        res.status(500).send("Error deleting chats from MongoDB.");
+    }
+};
+
 const getMedia = async (req, res) => {
     const key = req.params.key;
     const s3Client = req.app.locals.s3Client;
@@ -502,6 +553,7 @@ module.exports = {
     getParticipantFacet,
     uploadChat,
     deleteChat,
+    batchDeleteChats,
     getMedia,
     searchMessages,
     escapeRegexLiteral,

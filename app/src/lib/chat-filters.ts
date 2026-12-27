@@ -26,6 +26,46 @@ export const DEFAULT_PAGE_SIZE = 20
 const MAX_PAGE_SIZE = 100
 const MAX_PAGE = 10000
 
+// Summary fields the chats list may be sorted by. Mirrors SORT_FIELDS in
+// api/controllers/index.js. Keep both in sync: api/ is CommonJS and cannot
+// import from the Next.js app.
+export const SORT_FIELDS = [
+    "chatName",
+    "dateFirstMessage",
+    "dateLastMessage",
+    "totalMessages",
+    "totalAttachments",
+] as const
+
+export type SortField = (typeof SORT_FIELDS)[number]
+export type SortOrder = "asc" | "desc"
+
+export type ChatsSort = {
+    field: SortField
+    order: SortOrder
+} | null
+
+export function parseSortParam(
+    sort: string | null,
+    order: string | null
+): ChatsSort {
+    const field = SORT_FIELDS.find((candidate) => candidate === sort)
+    if (!field) {
+        return null
+    }
+    return { field, order: order === "desc" ? "desc" : "asc" }
+}
+
+export function applySortParams(
+    params: URLSearchParams,
+    sort: ChatsSort
+): void {
+    if (sort) {
+        params.set("sort", sort.field)
+        params.set("order", sort.order)
+    }
+}
+
 // Pagination params mirror api/controllers/index.js (pageNumber/pageSize).
 // Keep both in sync: api/ is CommonJS and cannot import from the Next.js app.
 export function parsePageParam(value: string | null): number {
@@ -47,9 +87,15 @@ export function parseLimitParam(value: string | null): number {
 export function buildChatsUrlQuery(
     filters: ChatColumnFilter[],
     page: number,
-    limit: number
+    limit: number,
+    sort: ChatsSort = null,
+    globalFilter = ""
 ): string {
-    const params = new URLSearchParams(serializeChatFilters(filters, true))
+    const params = new URLSearchParams(serializeChatFilters(filters))
+    applySortParams(params, sort)
+    if (globalFilter) {
+        params.set("name", globalFilter)
+    }
     params.set("page", String(page))
     params.set("limit", String(limit))
     return params.toString()
@@ -58,17 +104,22 @@ export function buildChatsUrlQuery(
 export function buildChatsServerQuery(
     filters: ChatColumnFilter[],
     page: number,
-    limit: number
+    limit: number,
+    sort: ChatsSort = null,
+    globalFilter = ""
 ): string {
     const params = new URLSearchParams(serializeChatFilters(filters))
+    applySortParams(params, sort)
+    if (globalFilter) {
+        params.set("name", globalFilter)
+    }
     params.set("page", String(page))
     params.set("limit", String(limit))
     return params.toString()
 }
 
 export function serializeChatFilters(
-    filters: ChatColumnFilter[],
-    includeName = false
+    filters: ChatColumnFilter[]
 ): string {
     const params = new URLSearchParams()
     for (const { id, value } of filters) {
@@ -94,12 +145,9 @@ export function serializeChatFilters(
                     params.set("match", "all")
                 }
             }
-        } else if (includeName && id === "chatName") {
-            const name = typeof value === "string" ? value.trim() : ""
-            if (name) {
-                params.set("name", name)
-            }
         }
+        // The name search is the table's global filter state, serialized
+        // separately in buildChatsUrlQuery/buildChatsServerQuery.
     }
     return params.toString()
 }
@@ -133,9 +181,7 @@ export function parseChatFilters(search: string): ChatColumnFilter[] {
             })
         }
     }
-    const name = params.get("name")
-    if (name) {
-        filters.push({ id: "chatName", value: name })
-    }
+    // The `name` search param is the global filter state, restored separately
+    // in ChatList (it does not belong to a column filter).
     return filters
 }

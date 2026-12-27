@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { getRoot, getChats, getChatData, getChatMessages, getParticipantFacet, uploadChat, deleteChat, getMedia, searchMessages } = require('../controllers');
+const { getRoot, getChats, getChatData, getChatMessages, getParticipantFacet, uploadChat, deleteChat, batchDeleteChats, getMedia, searchMessages } = require('../controllers');
 const multer = require('multer');
 const upload = multer({ storage: multer.memoryStorage(), defParamCharset: 'utf8' });
 
@@ -11,6 +11,7 @@ router.get('/health', (req, res) => {
 router.get('/', getRoot);
 
 router.post('/upload', upload.single('file'), uploadChat);
+router.delete('/chats', batchDeleteChats);
 router.delete('/chats/:id', deleteChat);
 
 router.get('/chats', getChats);

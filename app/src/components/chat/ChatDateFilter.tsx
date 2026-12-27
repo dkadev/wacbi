@@ -5,6 +5,7 @@ import * as React from "react"
 import type { Column } from "@tanstack/react-table"
 
 import { Input } from "@/components/ui/input"
+import type { features } from "@/hooks/features"
 
 import type { Chat } from "@/components/chat/ChatModel"
 
@@ -14,7 +15,7 @@ export type ChatDateFilterValue = {
 }
 
 interface ChatDateFilterProps {
-    column: Column<Chat, unknown>
+    column: Column<typeof features, Chat>
 }
 
 const ChatDateFilter: React.FC<ChatDateFilterProps> = ({ column }) => {

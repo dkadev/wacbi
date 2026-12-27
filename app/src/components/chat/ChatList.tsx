@@ -1,18 +1,38 @@
-'use client'
+"use client"
 
-import type { ColumnFiltersState } from "@tanstack/react-table"
+import * as React from "react"
+import {
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from "react"
+import type {
+    ColumnFiltersState,
+    ColumnOrderState,
+    ColumnSizingState,
+    ColumnVisibilityState,
+    RowSelectionState,
+    SortingState,
+} from "@tanstack/react-table"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { Chat, columns } from "@/components/chat/ChatModel"
-import { ChatTable } from "@/components/chat/ChatTable"
+import { useAppTable } from "@/hooks/table"
+import { useLocalStorage } from "@/hooks/use-local-storage"
+import type { Chat } from "@/components/chat/ChatModel"
+import { columns } from "@/components/chat/ChatModel"
+import ChatTable from "@/components/chat/ChatTable"
 import {
     buildChatsServerQuery,
     buildChatsUrlQuery,
     parseChatFilters,
     parseLimitParam,
     parsePageParam,
+    parseSortParam,
     serializeChatFilters,
+    SORT_FIELDS,
+    type ChatsSort,
 } from "@/lib/chat-filters"
 
 type ChatsEnvelope = {
@@ -32,6 +52,41 @@ async function getChats(query: string): Promise<ChatsEnvelope> {
     return data
 }
 
+// Persisted chats table view state (see chat-table-view spec).
+type ChatTableViewState = {
+    columnVisibility: ColumnVisibilityState
+    columnOrder: ColumnOrderState
+    columnSizing: ColumnSizingState
+}
+
+const VIEW_STORAGE_KEY = "chats-table-view-v1"
+const DEFAULT_VIEW: ChatTableViewState = {
+    columnVisibility: {},
+    columnOrder: [
+        "select",
+        "chatName",
+        "dateFirstMessage",
+        "dateLastMessage",
+        "totalMessages",
+        "totalAttachments",
+        "participants",
+        "actions",
+    ],
+    columnSizing: {},
+}
+
+function sortToState(sort: ChatsSort): SortingState {
+    return sort ? [{ id: sort.field, desc: sort.order === "desc" }] : []
+}
+
+function stateToSort(sorting: SortingState): ChatsSort {
+    const first = sorting[0]
+    if (!first) return null
+    const field = SORT_FIELDS.find((candidate) => candidate === first.id)
+    if (!field) return null
+    return { field, order: first.desc ? "desc" : "asc" }
+}
+
 const FILTER_DEBOUNCE_MS = 300
 
 export default function ChatList() {
@@ -41,17 +96,39 @@ export default function ChatList() {
 
     const page = parsePageParam(searchParams.get("page"))
     const limit = parseLimitParam(searchParams.get("limit"))
+    const urlSort = parseSortParam(
+        searchParams.get("sort"),
+        searchParams.get("order")
+    )
 
     const [chats, setChats] = useState<Chat[]>([]);
     const [total, setTotal] = useState(0);
     const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>(
         () => parseChatFilters(searchParams.toString())
     );
-    const lastServerFilterQueryRef = useRef<string | null>(null)
-    const lastUrlFilterQueryRef = useRef<string | null>(null)
+    // The global search feeds the existing server-side `name` param.
+    const [globalFilter, setGlobalFilter] = useState<string>(
+        () => searchParams.get("name") ?? ""
+    );
+    const [sorting, setSorting] = useState<SortingState>(() =>
+        sortToState(urlSort)
+    );
+    const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+    const [view, setView] = useLocalStorage<ChatTableViewState>(
+        VIEW_STORAGE_KEY,
+        DEFAULT_VIEW
+    );
+    const [chatToDelete, setChatToDelete] = useState<Chat | null>(null)
+    const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false)
+
+    const lastViewQueryRef = useRef<string | null>(null)
+    const lastFiltersSignatureRef = useRef<string | null>(null)
     const requestQueryRef = useRef("")
     const firstRenderRef = useRef(true)
     const fetchSeqRef = useRef(0)
+
+    const apiUrl =
+        process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api"
 
     const loadChats = useCallback((query: string) => {
         const seq = ++fetchSeqRef.current
@@ -74,7 +151,9 @@ export default function ChatList() {
     const serverQuery = buildChatsServerQuery(
         parseChatFilters(searchParams.toString()),
         page,
-        limit
+        limit,
+        urlSort,
+        searchParams.get("name") ?? ""
     )
 
     useEffect(() => {
@@ -82,36 +161,64 @@ export default function ChatList() {
         loadChats(serverQuery)
     }, [serverQuery, loadChats])
 
+    // Filter, sort, and search changes write through to the URL (debounced)
+    // and reset the table to page 1; page/size changes keep the query.
     useEffect(() => {
-        const serverFilterQuery = serializeChatFilters(columnFilters)
-        const urlFilterQuery = serializeChatFilters(columnFilters, true)
+        const viewQuery = JSON.stringify([
+            serializeChatFilters(columnFilters),
+            stateToSort(sorting),
+            globalFilter,
+        ])
         if (firstRenderRef.current) {
             firstRenderRef.current = false
-            lastServerFilterQueryRef.current = serverFilterQuery
-            lastUrlFilterQueryRef.current = urlFilterQuery
+            lastViewQueryRef.current = viewQuery
+            lastFiltersSignatureRef.current = JSON.stringify([
+                serializeChatFilters(columnFilters),
+                globalFilter,
+            ])
             return
         }
-        if (
-            serverFilterQuery === lastServerFilterQueryRef.current &&
-            urlFilterQuery === lastUrlFilterQueryRef.current
-        ) {
+        if (viewQuery === lastViewQueryRef.current) {
             return
         }
+        const filtersChanged =
+            JSON.stringify([
+                serializeChatFilters(columnFilters),
+                globalFilter,
+            ]) !== lastFiltersSignatureRef.current
+        if (filtersChanged) {
+            // Rows the user can no longer see must not be deleted invisibly.
+            setRowSelection({})
+        }
+        lastViewQueryRef.current = viewQuery
+        lastFiltersSignatureRef.current = JSON.stringify([
+            serializeChatFilters(columnFilters),
+            globalFilter,
+        ])
         const timer = setTimeout(() => {
-            const serverChanged =
-                serverFilterQuery !== lastServerFilterQueryRef.current
-            lastServerFilterQueryRef.current = serverFilterQuery
-            lastUrlFilterQueryRef.current = urlFilterQuery
             const currentUrl = new URLSearchParams(window.location.search)
-            const targetPage = serverChanged
+            const targetPage = filtersChanged
                 ? 1
                 : parsePageParam(currentUrl.get("page"))
             router.replace(
-                `${pathname}?${buildChatsUrlQuery(columnFilters, targetPage, limit)}`
+                `${pathname}?${buildChatsUrlQuery(
+                    columnFilters,
+                    targetPage,
+                    limit,
+                    stateToSort(sorting),
+                    globalFilter
+                )}`
             )
         }, FILTER_DEBOUNCE_MS)
         return () => clearTimeout(timer)
-    }, [columnFilters, limit, pathname, router])
+    }, [
+        columnFilters,
+        sorting,
+        globalFilter,
+        limit,
+        pathname,
+        router,
+    ])
 
     useEffect(() => {
         const refresh = () => loadChats(requestQueryRef.current)
@@ -122,32 +229,146 @@ export default function ChatList() {
     const handlePageChange = useCallback(
         (nextPage: number) => {
             router.replace(
-                `${pathname}?${buildChatsUrlQuery(columnFilters, nextPage, limit)}`
+                `${pathname}?${buildChatsUrlQuery(
+                    columnFilters,
+                    nextPage,
+                    limit,
+                    stateToSort(sorting),
+                    globalFilter
+                )}`
             )
         },
-        [columnFilters, limit, pathname, router]
+        [columnFilters, sorting, globalFilter, limit, pathname, router]
     )
 
     const handleLimitChange = useCallback(
         (nextLimit: number) => {
             router.replace(
-                `${pathname}?${buildChatsUrlQuery(columnFilters, 1, nextLimit)}`
+                `${pathname}?${buildChatsUrlQuery(
+                    columnFilters,
+                    1,
+                    nextLimit,
+                    stateToSort(sorting),
+                    globalFilter
+                )}`
             )
         },
-        [columnFilters, pathname, router]
+        [columnFilters, sorting, globalFilter, pathname, router]
+    )
+
+    const handleDelete = useCallback(async () => {
+        if (!chatToDelete) return
+        try {
+            const response = await fetch(`${apiUrl}/chats/${chatToDelete._id}`, {
+                method: "DELETE",
+            })
+            if (!response.ok) {
+                throw new Error("Failed to delete chat")
+            }
+            setChatToDelete(null)
+            window.dispatchEvent(new Event("chats:updated"))
+        } catch (error) {
+            console.error("Error deleting chat:", error)
+        }
+    }, [apiUrl, chatToDelete, setChatToDelete])
+
+    const selectedIds = Object.keys(rowSelection).filter(
+        (id) => rowSelection[id]
+    )
+
+    const handleBulkDelete = useCallback(async () => {
+        if (selectedIds.length === 0) return
+        try {
+            const response = await fetch(`${apiUrl}/chats`, {
+                method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ ids: selectedIds }),
+            })
+            if (!response.ok) {
+                throw new Error("Failed to delete chats")
+            }
+            setRowSelection({})
+            window.dispatchEvent(new Event("chats:updated"))
+        } catch (error) {
+            console.error("Error deleting chats:", error)
+        }
+    }, [apiUrl, selectedIds, setRowSelection])
+
+    const table = useAppTable(
+        {
+            key: "chats-table",
+            columns,
+            data: chats,
+            manualSorting: true,
+            manualPagination: true,
+            manualFiltering: true,
+            state: {
+                columnFilters,
+                globalFilter,
+                sorting,
+                rowSelection,
+                columnVisibility: view.columnVisibility,
+                columnOrder: view.columnOrder,
+                columnSizing: view.columnSizing,
+            },
+            onColumnFiltersChange: setColumnFilters,
+            onGlobalFilterChange: (value) =>
+                setGlobalFilter(String(value ?? "")),
+            onSortingChange: (updater) =>
+                setSorting(
+                    typeof updater === "function"
+                        ? updater(sorting)
+                        : updater
+                ),
+            onRowSelectionChange: setRowSelection,
+            onColumnVisibilityChange: (updater) =>
+                setView((prev) => ({
+                    ...prev,
+                    columnVisibility:
+                        typeof updater === "function"
+                            ? updater(prev.columnVisibility)
+                            : updater,
+                })),
+            onColumnOrderChange: (updater) =>
+                setView((prev) => ({
+                    ...prev,
+                    columnOrder:
+                        typeof updater === "function"
+                            ? updater(prev.columnOrder)
+                            : updater,
+                })),
+            onColumnSizingChange: (updater) =>
+                setView((prev) => ({
+                    ...prev,
+                    columnSizing:
+                        typeof updater === "function"
+                            ? updater(prev.columnSizing)
+                            : updater,
+                })),
+            meta: {
+                openDeleteDialog: (chat: Chat) => setChatToDelete(chat),
+            },
+            initialState: {
+                columnPinning: { start: ["select"], end: ["actions"] },
+            },
+        }
     )
 
     return (
         <ChatTable
-            columns={columns}
-            data={chats}
+            table={table}
             total={total}
             page={page}
             limit={limit}
-            columnFilters={columnFilters}
-            onColumnFiltersChange={setColumnFilters}
+            selectedCount={selectedIds.length}
             onPageChange={handlePageChange}
             onLimitChange={handleLimitChange}
+            chatToDelete={chatToDelete}
+            onDeleteDialogChange={setChatToDelete}
+            onDeleteConfirm={handleDelete}
+            onBulkDeleteOpenChange={setBulkDeleteOpen}
+            bulkDeleteOpen={bulkDeleteOpen}
+            onBulkDeleteConfirm={handleBulkDelete}
         />
     )
 }

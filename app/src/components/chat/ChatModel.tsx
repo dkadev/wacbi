@@ -1,11 +1,7 @@
 "use client"
 
-import { ColumnDef, ColumnMeta, RowData } from "@tanstack/react-table"
 import { MoreHorizontal, Trash } from "lucide-react"
-
 import Link from "next/link"
-
-import { Button } from "@/components/ui/button"
 
 import {
     DropdownMenu,
@@ -15,6 +11,12 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { Button } from "@/components/ui/button"
+import {
+    createAppColumnHelper,
+    useCellContext,
+    useTableContext,
+} from "@/hooks/table"
 
 // This type is used to define the shape of our data.
 // You can use a Zod schema here if you want.
@@ -30,68 +32,18 @@ export type Chat = {
     totalAttachments: number
 }
 
-declare module "@tanstack/react-table" {
-    interface ColumnMeta<TData extends RowData, TValue> {
-        filter?: "date" | "participants"
-    }
-}
-
-// Date-range and participant filters are evaluated server-side; rows arriving
-// from the API are already filtered, so these columns must not filter again.
-const passthroughFilter = () => true
-
 export interface ChatTableMeta {
     openDeleteDialog: (chat: Chat) => void
 }
 
-export const columns: ColumnDef<Chat>[] = [
-    {
-        accessorKey: "chatName",
-        header: "Name",
-        cell: ({ row }) => (
-            <Link
-                href={`/chats/${row.original._id}`}
-                className="font-medium hover:underline"
-            >
-                {row.original.chatName}
-            </Link>
-        ),
-    },
-    {
-        accessorKey: "dateFirstMessage",
-        header: "First message",
-        filterFn: passthroughFilter,
-        meta: { filter: "date" },
-    },
-    {
-        accessorKey: "dateLastMessage",
-        header: "Last message",
-        filterFn: passthroughFilter,
-        meta: { filter: "date" },
-    },
-    {
-        accessorKey: "totalMessages",
-        header: "Messages",
-    },
-    {
-        accessorKey: "totalAttachments",
-        header: "Attachments",
-    },
-    {
-        accessorKey: "participants",
-        header: "Participants",
-        cell: ({ row }) => (row.original.participants ?? []).join(", "),
-        filterFn: passthroughFilter,
-        meta: { filter: "participants" },
-    },
-    {
-        id: "actions",
-        cell: ({ row, table }) => {
-            const chat = row.original
-            const meta = table.options.meta as ChatTableMeta | undefined
+function ActionsCell(): React.ReactNode {
+    const cell = useCellContext()
+    const table = useTableContext()
+    const chat = cell.row.original as Chat
+    const meta = table.options.meta as ChatTableMeta | undefined
 
-            return (
-                <DropdownMenu>
+    return (
+        <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button
                             variant="ghost"
@@ -126,7 +78,80 @@ export const columns: ColumnDef<Chat>[] = [
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
-            )
-        },
-    },
-]
+    )
+}
+
+function NameCell(): React.ReactNode {
+    const cell = useCellContext<string>()
+    return (
+        <Link
+            href={`/chats/${cell.row.original._id}`}
+            className="font-medium hover:underline"
+        >
+            {cell.getValue()}
+        </Link>
+    )
+}
+
+function ParticipantsCell(): React.ReactNode {
+    const cell = useCellContext<string[]>()
+    const participants = cell.getValue() ?? []
+    return <>{participants.join(", ")}</>
+}
+
+const columnHelper = createAppColumnHelper<Chat>()
+
+export const columns = columnHelper.columns([
+    columnHelper.display({
+        id: "select",
+        header: ({ header }) => <header.SelectAllHeader />,
+        cell: ({ cell }) => <cell.SelectCell />,
+        maxSize: 40,
+        enableSorting: false,
+        enableHiding: false,
+        enableResizing: false,
+    }),
+    columnHelper.accessor("chatName", {
+        id: "chatName",
+        header: ({ header }) => <header.ColumnHeader />,
+        cell: () => <NameCell />,
+        meta: { label: "Name" },
+    }),
+    columnHelper.accessor("dateFirstMessage", {
+        id: "dateFirstMessage",
+        header: ({ header }) => <header.ColumnHeader />,
+        cell: ({ cell }) => <cell.TextCell />,
+        meta: { label: "First message", filter: "date" },
+    }),
+    columnHelper.accessor("dateLastMessage", {
+        id: "dateLastMessage",
+        header: ({ header }) => <header.ColumnHeader />,
+        cell: ({ cell }) => <cell.TextCell />,
+        meta: { label: "Last message", filter: "date" },
+    }),
+    columnHelper.accessor("totalMessages", {
+        id: "totalMessages",
+        header: ({ header }) => <header.ColumnHeader />,
+        cell: ({ cell }) => <cell.TextCell />,
+        meta: { label: "Messages" },
+    }),
+    columnHelper.accessor("totalAttachments", {
+        id: "totalAttachments",
+        header: ({ header }) => <header.ColumnHeader />,
+        cell: ({ cell }) => <cell.TextCell />,
+        meta: { label: "Attachments" },
+    }),
+    columnHelper.accessor("participants", {
+        id: "participants",
+        header: ({ header }) => <header.ColumnHeader />,
+        cell: () => <ParticipantsCell />,
+        meta: { label: "Participants", filter: "participants" },
+    }),
+    columnHelper.display({
+        id: "actions",
+        enableHiding: false,
+        cell: () => <ActionsCell />,
+        maxSize: 40,
+        enableResizing: false,
+    }),
+])
