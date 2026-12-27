@@ -3,6 +3,7 @@ const AdmZip = require("adm-zip");
 const { ObjectId } = require('mongodb');
 const { PutObjectCommand, GetObjectCommand } = require("@aws-sdk/client-s3");
 const { parseChatDate } = require("../lib/chat-dates");
+const { messageWindowStages } = require("../lib/message-window");
 
 const emojiPattern = /[\u{1F000}-\u{1FAFF}\u{1F1E6}-\u{1F1FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/gu;
 
@@ -298,6 +299,48 @@ const uploadChat = async (req, res) => {
     }
 };
 
+// Windowed read of a chat's embedded messages array, addressed by absolute
+// message index (`before` is the exclusive upper bound; omitted = newest).
+// Mirrors app-side constants in app/src/app/chats/[id]/page.tsx.
+const getChatMessages = async (req, res) => {
+    const chatId = req.params.id;
+    if (!ObjectId.isValid(chatId)) {
+        return res.status(400).send("Invalid chat ID format.");
+    }
+
+    const database = req.app.locals.db;
+    try {
+        const collection = database.collection("chats");
+        const [chat] = await collection
+            .aggregate([
+                { $match: { _id: new ObjectId(chatId) } },
+                ...messageWindowStages(req.query.before, req.query.limit),
+            ])
+            .toArray();
+        if (!chat) {
+            return res.status(404).send("Chat not found.");
+        }
+        const position = chat.position ?? 0;
+        const messages = (chat.window || []).map((message, offset) => ({
+            index: position + offset,
+            date: message.date,
+            author: message.author,
+            content: message.content,
+        }));
+        res.json({
+            chatId,
+            chatName: chat.chatName,
+            totalMessages: chat.totalMessages,
+            totalAttachments: chat.totalAttachments,
+            messages,
+            hasMore: position > 0,
+        });
+    } catch (error) {
+        console.error("Error fetching chat messages from MongoDB:", error);
+        res.status(500).send("Error fetching chat messages from MongoDB.");
+    }
+};
+
 const searchMessages = async (req, res) => {
     const query = typeof req.query.q === "string" ? req.query.q.trim() : "";
     if (!query) {
@@ -455,6 +498,7 @@ module.exports = {
     getRoot,
     getChats,
     getChatData,
+    getChatMessages,
     getParticipantFacet,
     uploadChat,
     deleteChat,

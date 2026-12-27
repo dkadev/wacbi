@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { getRoot, getChats, getChatData, getParticipantFacet, uploadChat, deleteChat, getMedia, searchMessages } = require('../controllers');
+const { getRoot, getChats, getChatData, getChatMessages, getParticipantFacet, uploadChat, deleteChat, getMedia, searchMessages } = require('../controllers');
 const multer = require('multer');
 const upload = multer({ storage: multer.memoryStorage(), defParamCharset: 'utf8' });
 
@@ -16,6 +16,8 @@ router.delete('/chats/:id', deleteChat);
 router.get('/chats', getChats);
 
 router.get('/chats/facets/participants', getParticipantFacet);
+
+router.get('/chats/:id/messages', getChatMessages);
 
 router.get('/chats/:id', getChatData);
 
