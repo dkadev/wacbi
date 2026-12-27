@@ -21,6 +21,51 @@ const DATE_COLUMN_PARAMS: Record<string, { from: string; to: string }> = {
     dateLastMessage: { from: "lastMessageFrom", to: "lastMessageTo" },
 }
 
+export const PAGE_SIZE_OPTIONS = [10, 20, 50]
+export const DEFAULT_PAGE_SIZE = 20
+const MAX_PAGE_SIZE = 100
+const MAX_PAGE = 10000
+
+// Pagination params mirror api/controllers/index.js (pageNumber/pageSize).
+// Keep both in sync: api/ is CommonJS and cannot import from the Next.js app.
+export function parsePageParam(value: string | null): number {
+    const parsed = Number.parseInt(value ?? "", 10)
+    if (Number.isNaN(parsed) || parsed < 1) {
+        return 1
+    }
+    return Math.min(MAX_PAGE, parsed)
+}
+
+export function parseLimitParam(value: string | null): number {
+    const parsed = Number.parseInt(value ?? "", 10)
+    if (Number.isNaN(parsed)) {
+        return DEFAULT_PAGE_SIZE
+    }
+    return Math.min(MAX_PAGE_SIZE, Math.max(1, parsed))
+}
+
+export function buildChatsUrlQuery(
+    filters: ChatColumnFilter[],
+    page: number,
+    limit: number
+): string {
+    const params = new URLSearchParams(serializeChatFilters(filters, true))
+    params.set("page", String(page))
+    params.set("limit", String(limit))
+    return params.toString()
+}
+
+export function buildChatsServerQuery(
+    filters: ChatColumnFilter[],
+    page: number,
+    limit: number
+): string {
+    const params = new URLSearchParams(serializeChatFilters(filters))
+    params.set("page", String(page))
+    params.set("limit", String(limit))
+    return params.toString()
+}
+
 export function serializeChatFilters(
     filters: ChatColumnFilter[],
     includeName = false

@@ -95,14 +95,44 @@ function buildChatsFilter(query) {
     return filter;
 }
 
+// Mirrors the pagination params parsed in app/src/lib/chat-filters.ts (parsePageParam/parseLimitParam).
+// Keep both in sync: api/ is CommonJS and cannot import from the Next.js app.
+const DEFAULT_PAGE = 1;
+const DEFAULT_PAGE_SIZE = 20;
+const MAX_PAGE_SIZE = 100;
+const MAX_PAGE = 10000;
+
+function pageNumber(value) {
+    const parsed = Number.parseInt(value, 10);
+    if (Number.isNaN(parsed) || parsed < 1) {
+        return DEFAULT_PAGE;
+    }
+    return Math.min(MAX_PAGE, parsed);
+}
+
+function pageSize(value) {
+    const parsed = Number.parseInt(value, 10);
+    if (Number.isNaN(parsed)) {
+        return DEFAULT_PAGE_SIZE;
+    }
+    return Math.min(MAX_PAGE_SIZE, Math.max(1, parsed));
+}
+
 const getChats = async (req, res) => {
     const database = req.app.locals.db;
     try {
         const collection = database.collection("chats");
+        const page = pageNumber(req.query.page);
+        const limit = pageSize(req.query.limit);
+        const filter = buildChatsFilter(req.query);
+        const total = await collection.countDocuments(filter);
         const chats = await collection
-            .find(buildChatsFilter(req.query), { projection: { messages: 0 } })
+            .find(filter, { projection: { messages: 0 } })
+            .sort({ _id: -1 })
+            .skip((page - 1) * limit)
+            .limit(limit)
             .toArray();
-        res.json(chats);
+        res.json({ items: chats, total, page, limit });
     } catch (error) {
         console.error("Error fetching chats from MongoDB:", error);
         res.status(500).send("Error fetching chats from MongoDB.");

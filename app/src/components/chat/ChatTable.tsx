@@ -33,7 +33,7 @@ import {
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 
-import { Filter } from "lucide-react"
+import { Filter, ChevronDown } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -42,31 +42,80 @@ import {
     PopoverTrigger,
 } from "@/components/ui/popover"
 
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+
+import {
+    Pagination,
+    PaginationContent,
+    PaginationEllipsis,
+    PaginationItem,
+    PaginationLink,
+    PaginationNext,
+    PaginationPrevious,
+} from "@/components/ui/pagination"
+
 import ChatSearch from "@/components/chat/ChatSearch"
 import ChatUpload from "@/components/chat/ChatUpload"
 import ChatDateFilter from "@/components/chat/ChatDateFilter"
 import ChatParticipantsFilter from "@/components/chat/ChatParticipantsFilter"
 import { Chat } from "@/components/chat/ChatModel"
+import { PAGE_SIZE_OPTIONS } from "@/lib/chat-filters"
+
+type PageItem = number | "start-ellipsis" | "end-ellipsis"
+
+function pageItems(current: number, count: number): PageItem[] {
+    const wanted = new Set<number>([1, count, current - 1, current, current + 1])
+    const pages = [...wanted]
+        .filter((p) => p >= 1 && p <= count)
+        .sort((a, b) => a - b)
+    const items: PageItem[] = []
+    let previous = 0
+    for (const p of pages) {
+        if (previous && p - previous > 1) {
+            items.push(previous === 1 ? "start-ellipsis" : "end-ellipsis")
+        }
+        items.push(p)
+        previous = p
+    }
+    return items
+}
 
 interface ChatTableProps {
     columns: ColumnDef<Chat>[]
     data: Chat[]
+    total: number
+    page: number
+    limit: number
     columnFilters: ColumnFiltersState
     onColumnFiltersChange: OnChangeFn<ColumnFiltersState>
+    onPageChange: (page: number) => void
+    onLimitChange: (limit: number) => void
 }
 
 export function ChatTable({
     columns,
     data,
+    total,
+    page,
+    limit,
     columnFilters,
     onColumnFiltersChange,
+    onPageChange,
+    onLimitChange,
 }: ChatTableProps) {
     const router = useRouter()
     const [chatToDelete, setChatToDelete] = React.useState<Chat | null>(null)
+    const pageCount = Math.max(1, Math.ceil(total / limit))
 
     const table = useReactTable({
         data,
         columns,
+        manualPagination: true,
         getCoreRowModel: getCoreRowModel(),
         onColumnFiltersChange,
         getFilteredRowModel: getFilteredRowModel(),
@@ -216,6 +265,86 @@ export function ChatTable({
                         )}
                     </TableBody>
                 </Table>
+            </div>
+            <div className="flex flex-col gap-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                    <span>
+                        {total} {total === 1 ? "chat" : "chats"}
+                    </span>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="outline" size="sm" className="h-8">
+                                {limit} / page
+                                <ChevronDown className="ml-1 h-4 w-4" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start">
+                            {PAGE_SIZE_OPTIONS.map((size) => (
+                                <DropdownMenuItem
+                                    key={size}
+                                    onSelect={() => onLimitChange(size)}
+                                >
+                                    {size} / page
+                                </DropdownMenuItem>
+                            ))}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
+                <Pagination className="mx-0 w-auto sm:justify-end">
+                    <PaginationContent>
+                        <PaginationItem>
+                            <PaginationPrevious
+                                href="#"
+                                onClick={(e) => {
+                                    e.preventDefault()
+                                    if (page > 1) onPageChange(page - 1)
+                                }}
+                                aria-disabled={page <= 1}
+                                className={
+                                    page <= 1
+                                        ? "pointer-events-none opacity-50"
+                                        : undefined
+                                }
+                            />
+                        </PaginationItem>
+                        {pageItems(page, pageCount).map((item) =>
+                            item === "start-ellipsis" ||
+                            item === "end-ellipsis" ? (
+                                <PaginationItem key={item}>
+                                    <PaginationEllipsis />
+                                </PaginationItem>
+                            ) : (
+                                <PaginationItem key={item}>
+                                    <PaginationLink
+                                        href="#"
+                                        isActive={item === page}
+                                        onClick={(e) => {
+                                            e.preventDefault()
+                                            onPageChange(item)
+                                        }}
+                                    >
+                                        {item}
+                                    </PaginationLink>
+                                </PaginationItem>
+                            )
+                        )}
+                        <PaginationItem>
+                            <PaginationNext
+                                href="#"
+                                onClick={(e) => {
+                                    e.preventDefault()
+                                    if (page < pageCount) onPageChange(page + 1)
+                                }}
+                                aria-disabled={page >= pageCount}
+                                className={
+                                    page >= pageCount
+                                        ? "pointer-events-none opacity-50"
+                                        : undefined
+                                }
+                            />
+                        </PaginationItem>
+                    </PaginationContent>
+                </Pagination>
             </div>
             <AlertDialog
                 open={chatToDelete !== null}
