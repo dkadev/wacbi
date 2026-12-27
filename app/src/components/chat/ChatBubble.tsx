@@ -8,9 +8,8 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { formatChatTime } from "@/lib/chat-dates"
 import { detectMediaType } from "@/lib/media-types"
 import { splitOnQuery } from "@/lib/search"
+import { useChatPreferences } from "@/lib/chat-preferences"
 import { MediaViewer } from "@/components/chat/MediaViewer"
-
-const ACCOUNT_OWNER = process.env.NEXT_PUBLIC_ACCOUNT_NAME || ""
 
 // WhatsApp Web conversation colors - readable on both light and dark bubbles
 const AUTHOR_COLORS = [
@@ -48,7 +47,8 @@ const generateHash = (input: string) => {
 }
 
 const ChatBubble: React.FC<ChatBubbleProps> = ({ message, author, date, highlight }) => {
-    const sender = author === ACCOUNT_OWNER
+    const { accountName, senderBubbles } = useChatPreferences()
+    const sender = senderBubbles && author === accountName
     const authorColor =
         AUTHOR_COLORS[generateHash(author) % AUTHOR_COLORS.length]
     const media = message.trim()

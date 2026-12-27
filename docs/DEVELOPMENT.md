@@ -48,6 +48,20 @@ Frontend runs on http://localhost:3000
 The frontend build embeds the browser-reachable URLs from `.env.local`
 (`NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_MEDIA_URL`).
 
+Chat sender styling is driven by two more build-time variables from
+`.env.local`:
+
+- `NEXT_PUBLIC_ACCOUNT_NAME` - the author name treated as "you" in
+  conversations. Empty or unset means no message is treated as sent by
+  the account owner until a name is set on the Settings page.
+- `NEXT_PUBLIC_SENDER_BUBBLES` - whether sender-side bubble styling is
+  applied at all. `false` or `0` disables it; any other value (or
+  leaving it unset) enables it.
+
+Both act as defaults only: users can override them on the Settings
+page, and the overrides are stored per browser (localStorage), never
+on the server.
+
 ## Useful Commands
 
 ### Start/Stop Services
@@ -128,6 +142,8 @@ MEDIA_PUBLIC_URL=http://localhost:3900/wacbi-bucket/
 ```
 NEXT_PUBLIC_API_URL=http://localhost:8080/api
 NEXT_PUBLIC_MEDIA_URL=http://localhost:3900/wacbi-bucket/
+NEXT_PUBLIC_ACCOUNT_NAME=
+NEXT_PUBLIC_SENDER_BUBBLES=true
 ```
 
 ## Troubleshooting
