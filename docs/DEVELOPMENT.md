@@ -75,6 +75,22 @@ db.chats.find()                    # List all chats
 db.chats.deleteOne({_id: ObjectId('...')})  # Delete chat
 ```
 
+### Backfill Chat Metadata
+
+Chats uploaded before chat filtering was introduced lack the `participants`
+and parsed date fields used by the chats table filters. Fill them in with:
+
+```bash
+cd api
+npm run backfill
+```
+
+The script is idempotent: it only touches documents that are still missing
+the fields, and it also ensures the `firstMessageAt`, `lastMessageAt`, and
+`participants` indexes. Rerunning after a complete backfill reports 0
+updates. The added fields are additive, so rolling back to an older build
+is safe without undoing the backfill.
+
 ### Access Garage
 
 - Admin GUI: http://localhost:3903

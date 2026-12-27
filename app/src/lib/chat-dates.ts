@@ -1,3 +1,5 @@
+// Mirrored by api/lib/chat-dates.js (parseChatDate). Keep both in sync:
+// api/ is CommonJS and cannot import from the Next.js app.
 const CHAT_DATE_PATTERN = /^(\d{1,2})\/(\d{1,2})\/(\d{2})\s+(\d{1,2}):(\d{2}):(\d{2})$/
 
 export function parseChatDate(raw: string): Date | null {

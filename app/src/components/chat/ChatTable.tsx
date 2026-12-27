@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import {
     ColumnDef,
     ColumnFiltersState,
+    OnChangeFn,
     flexRender,
     getCoreRowModel,
     getFilteredRowModel,
@@ -32,26 +33,42 @@ import {
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 
+import { Filter } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from "@/components/ui/popover"
+
 import ChatSearch from "@/components/chat/ChatSearch"
 import ChatUpload from "@/components/chat/ChatUpload"
+import ChatDateFilter from "@/components/chat/ChatDateFilter"
+import ChatParticipantsFilter from "@/components/chat/ChatParticipantsFilter"
 import { Chat } from "@/components/chat/ChatModel"
 
 interface ChatTableProps {
     columns: ColumnDef<Chat>[]
     data: Chat[]
+    columnFilters: ColumnFiltersState
+    onColumnFiltersChange: OnChangeFn<ColumnFiltersState>
 }
 
-export function ChatTable({ columns, data }: ChatTableProps) {
+export function ChatTable({
+    columns,
+    data,
+    columnFilters,
+    onColumnFiltersChange,
+}: ChatTableProps) {
     const router = useRouter()
-    const [columnFilters, setColumnFilters] =
-        React.useState<ColumnFiltersState>([])
     const [chatToDelete, setChatToDelete] = React.useState<Chat | null>(null)
 
     const table = useReactTable({
         data,
         columns,
         getCoreRowModel: getCoreRowModel(),
-        onColumnFiltersChange: setColumnFilters,
+        onColumnFiltersChange,
         getFilteredRowModel: getFilteredRowModel(),
         state: {
             columnFilters,
@@ -94,15 +111,66 @@ export function ChatTable({ columns, data }: ChatTableProps) {
                         {table.getHeaderGroups().map((headerGroup) => (
                             <TableRow key={headerGroup.id}>
                                 {headerGroup.headers.map((header) => {
+                                    const filter =
+                                        header.column.columnDef.meta?.filter
                                     return (
                                         <TableHead key={header.id}>
-                                            {header.isPlaceholder
-                                                ? null
-                                                : flexRender(
-                                                      header.column.columnDef
-                                                          .header,
-                                                      header.getContext()
-                                                  )}
+                                            {header.isPlaceholder ? null : (
+                                                <div className="flex items-center justify-between gap-1">
+                                                    {flexRender(
+                                                        header.column
+                                                            .columnDef
+                                                            .header,
+                                                        header.getContext()
+                                                    )}
+                                                    {filter && (
+                                                        <Popover>
+                                                            <PopoverTrigger
+                                                                asChild
+                                                            >
+                                                                <Button
+                                                                    variant="ghost"
+                                                                    size="sm"
+                                                                    className={
+                                                                        "h-6 w-6 shrink-0 p-0" +
+                                                                        (header.column.getFilterValue() !=
+                                                                        null
+                                                                            ? " bg-accent text-accent-foreground"
+                                                                            : " text-muted-foreground")
+                                                                    }
+                                                                >
+                                                                    <span className="sr-only">
+                                                                        Filter{" "}
+                                                                        {
+                                                                            header.column.id
+                                                                        }
+                                                                    </span>
+                                                                    <Filter className="h-3.5 w-3.5" />
+                                                                </Button>
+                                                            </PopoverTrigger>
+                                                            <PopoverContent
+                                                                align="start"
+                                                                className="w-auto p-3"
+                                                            >
+                                                                {filter ===
+                                                                "date" ? (
+                                                                    <ChatDateFilter
+                                                                        column={
+                                                                            header.column
+                                                                        }
+                                                                    />
+                                                                ) : (
+                                                                    <ChatParticipantsFilter
+                                                                        column={
+                                                                            header.column
+                                                                        }
+                                                                    />
+                                                                )}
+                                                            </PopoverContent>
+                                                        </Popover>
+                                                    )}
+                                                </div>
+                                            )}
                                         </TableHead>
                                     )
                                 })}

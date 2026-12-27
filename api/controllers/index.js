@@ -2,6 +2,7 @@ const path = require("path");
 const AdmZip = require("adm-zip");
 const { ObjectId } = require('mongodb');
 const { PutObjectCommand, GetObjectCommand } = require("@aws-sdk/client-s3");
+const { parseChatDate } = require("../lib/chat-dates");
 
 const emojiPattern = /[\u{1F000}-\u{1FAFF}\u{1F1E6}-\u{1F1FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/gu;
 
@@ -37,15 +38,93 @@ const getRoot = (req, res) => {
     res.send("Hello, this is the root of the API!");
 };
 
+const DAY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function dayStart(value) {
+    const match = typeof value === "string" ? value.trim().match(DAY_PATTERN) : null;
+    if (!match) {
+        return null;
+    }
+    return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 0, 0, 0, 0);
+}
+
+function dayEnd(value) {
+    const start = dayStart(value);
+    return start ? new Date(start.getTime() + 24 * 60 * 60 * 1000 - 1) : null;
+}
+
+function dateRangeFilter(field, fromValue, toValue) {
+    const range = {};
+    const from = dayStart(fromValue);
+    const to = dayEnd(toValue);
+    if (from) {
+        range.$gte = from;
+    }
+    if (to) {
+        range.$lte = to;
+    }
+    if (Object.keys(range).length === 0) {
+        return null;
+    }
+    range.$ne = null;
+    return { [field]: range };
+}
+
+function participantNames(value) {
+    const raw = Array.isArray(value) ? value.join(",") : value;
+    if (typeof raw !== "string") {
+        return [];
+    }
+    return [...new Set(raw.split(",").map((name) => name.trim()).filter(Boolean))];
+}
+
+function buildChatsFilter(query) {
+    const filter = {};
+    const firstMessageRange = dateRangeFilter("firstMessageAt", query.firstMessageFrom, query.firstMessageTo);
+    if (firstMessageRange) {
+        Object.assign(filter, firstMessageRange);
+    }
+    const lastMessageRange = dateRangeFilter("lastMessageAt", query.lastMessageFrom, query.lastMessageTo);
+    if (lastMessageRange) {
+        Object.assign(filter, lastMessageRange);
+    }
+    const names = participantNames(query.participants);
+    if (names.length > 0) {
+        filter.participants = query.match === "all" ? { $all: names } : { $in: names };
+    }
+    return filter;
+}
+
 const getChats = async (req, res) => {
     const database = req.app.locals.db;
     try {
         const collection = database.collection("chats");
-        const chats = await collection.find({}).toArray();
+        const chats = await collection
+            .find(buildChatsFilter(req.query), { projection: { messages: 0 } })
+            .toArray();
         res.json(chats);
     } catch (error) {
         console.error("Error fetching chats from MongoDB:", error);
         res.status(500).send("Error fetching chats from MongoDB.");
+    }
+};
+
+const getParticipantFacet = async (req, res) => {
+    const database = req.app.locals.db;
+    try {
+        const collection = database.collection("chats");
+        const facet = await collection
+            .aggregate([
+                { $unwind: "$participants" },
+                { $group: { _id: "$participants", chatCount: { $sum: 1 } } },
+                { $project: { _id: 0, name: "$_id", chatCount: 1 } },
+                { $sort: { name: 1 } },
+            ])
+            .toArray();
+        res.json(facet);
+    } catch (error) {
+        console.error("Error fetching participant facet from MongoDB:", error);
+        res.status(500).send("Error fetching participant facet from MongoDB.");
     }
 };
 
@@ -167,6 +246,9 @@ const uploadChat = async (req, res) => {
         chatName: chatName,
         dateFirstMessage: dateFirstMessage,
         dateLastMessage: dateLastMessage,
+        firstMessageAt: dateFirstMessage ? parseChatDate(dateFirstMessage) : null,
+        lastMessageAt: dateLastMessage ? parseChatDate(dateLastMessage) : null,
+        participants: [...new Set(messages.map((m) => m.author))],
         totalMessages: totalMessages,
         totalAttachments: totalAttachments,
         messages: messages,
@@ -343,6 +425,7 @@ module.exports = {
     getRoot,
     getChats,
     getChatData,
+    getParticipantFacet,
     uploadChat,
     deleteChat,
     getMedia,

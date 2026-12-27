@@ -1,6 +1,6 @@
 "use client"
 
-import { ColumnDef } from "@tanstack/react-table"
+import { ColumnDef, ColumnMeta, RowData } from "@tanstack/react-table"
 import { MoreHorizontal, Trash } from "lucide-react"
 
 import Link from "next/link"
@@ -23,9 +23,22 @@ export type Chat = {
     chatName: string
     dateFirstMessage: string
     dateLastMessage: string
+    firstMessageAt?: string
+    lastMessageAt?: string
+    participants?: string[]
     totalMessages: number
     totalAttachments: number
 }
+
+declare module "@tanstack/react-table" {
+    interface ColumnMeta<TData extends RowData, TValue> {
+        filter?: "date" | "participants"
+    }
+}
+
+// Date-range and participant filters are evaluated server-side; rows arriving
+// from the API are already filtered, so these columns must not filter again.
+const passthroughFilter = () => true
 
 export interface ChatTableMeta {
     openDeleteDialog: (chat: Chat) => void
@@ -47,10 +60,14 @@ export const columns: ColumnDef<Chat>[] = [
     {
         accessorKey: "dateFirstMessage",
         header: "First message",
+        filterFn: passthroughFilter,
+        meta: { filter: "date" },
     },
     {
         accessorKey: "dateLastMessage",
         header: "Last message",
+        filterFn: passthroughFilter,
+        meta: { filter: "date" },
     },
     {
         accessorKey: "totalMessages",
@@ -59,6 +76,13 @@ export const columns: ColumnDef<Chat>[] = [
     {
         accessorKey: "totalAttachments",
         header: "Attachments",
+    },
+    {
+        accessorKey: "participants",
+        header: "Participants",
+        cell: ({ row }) => (row.original.participants ?? []).join(", "),
+        filterFn: passthroughFilter,
+        meta: { filter: "participants" },
     },
     {
         id: "actions",
