@@ -6,7 +6,7 @@
 
 A web application to upload, store, and visualize WhatsApp chat backups.
 
-## Features
+## 🚀 Features
 
 - Upload WhatsApp chat backup files (.zip)
 - Store and retrieve messages from MongoDB
@@ -15,7 +15,7 @@ A web application to upload, store, and visualize WhatsApp chat backups.
 - Search and manage chats
 - View attachments within conversations
 
-## Tech Stack
+## 🧩 Tech Stack
 
 - **Frontend**: Next.js 16, React 19, TypeScript, Tailwind CSS, Shadcn/ui
 - **Backend**: Node.js 24, Express 5
@@ -23,7 +23,7 @@ A web application to upload, store, and visualize WhatsApp chat backups.
 - **Storage**: Garage (S3-compatible, AGPL-3.0, self-hosted)
 - **Deployment**: Docker & Docker Compose
 
-## Quick Start
+## 🔧 Quick Start
 
 ### Using Docker (Recommended)
 
@@ -44,7 +44,7 @@ A web application to upload, store, and visualize WhatsApp chat backups.
    - API: http://localhost:8080/api
    - Garage admin GUI: http://localhost:3903 (login with `admin_token` from `garage/garage.toml`)
 
-## Documentation
+## 📖 Documentation
 
 For more detailed information:
 
