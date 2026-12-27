@@ -10,7 +10,7 @@ import { detectMediaType } from "@/lib/media-types"
 import { splitOnQuery } from "@/lib/search"
 import { MediaViewer } from "@/components/chat/MediaViewer"
 
-const ACCOUNT_OWNER = process.env.NEXT_PUBLIC_ACCOUNT_NAME || "Alex Rivera"
+const ACCOUNT_OWNER = process.env.NEXT_PUBLIC_ACCOUNT_NAME || ""
 
 // WhatsApp Web conversation colors - readable on both light and dark bubbles
 const AUTHOR_COLORS = [
